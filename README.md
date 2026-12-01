@@ -24,3 +24,9 @@
 ## AURA 0.5.11
 - Supervisa el motor local cada 15 segundos y vuelve a detectar/reconectar si deja de responder.
 - Si no hay motor conectado, reintenta la detección automáticamente.
+
+
+## Android (primer objetivo: APK ARM64)
+El proyecto Android está en `02_ANDROID_SOURCE/`. El flujo `Build Android APK` compila un APK de depuración para `arm64-v8a` y `x86_64`, usando Android SDK 35, NDK 27.2.12479018, CMake 3.22.1 y llama.cpp fijado a `v1.1.0`.
+
+La primera entrega Android proporciona interfaz de chat, detección de servidores locales compatibles con la API OpenAI, selección y validación de cabecera GGUF y compila las bibliotecas nativas de llama.cpp. **La generación local directamente desde el GGUF seleccionado aún no está conectada a la interfaz**; el chat requiere un servidor compatible ya iniciado. No se presenta esta versión como inferencia GGUF autónoma en el teléfono.
