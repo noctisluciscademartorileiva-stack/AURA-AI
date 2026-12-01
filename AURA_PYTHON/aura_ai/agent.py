@@ -1,8 +1,7 @@
 """AURA's goal-driven Python agent with a constrained, auditable local toolset.
 
-The model proposes structured actions; this module validates and executes them only
-inside a dedicated workspace. It never runs arbitrary shell commands or grants network
-access to generated code.
+The model proposes structured actions; this module validates workspace paths and exposes
+an auditable toolset. Python scripts and extensions run with the app user's OS permissions.
 """
 import json
 import os
@@ -88,6 +87,32 @@ def _tool(name, args):
         temporary.replace(target)
         return {"created": str(target.relative_to(workspace_path())), "bytes": len(code.encode("utf-8")),
                 "backup_created": target.with_suffix(".py.aura-backup").exists()}
+    if name == "run_extension":
+        import importlib.util
+        import re
+        module_name = args.get("name")
+        function_name = args.get("function")
+        call_args = args.get("args", {})
+        if not isinstance(module_name, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,47}", module_name):
+            raise ValueError("Extension name must be a lowercase Python identifier.")
+        if not isinstance(function_name, str) or not re.fullmatch(r"[a-z][a-z0-9_]{0,47}", function_name):
+            raise ValueError("Extension function must be a lowercase Python identifier.")
+        if not isinstance(call_args, dict):
+            raise ValueError("Extension arguments must be an object.")
+        module_path = _safe_path("extensions/" + module_name + ".py")
+        if not module_path.is_file():
+            raise ValueError("Extension not found in the AURA workspace.")
+        spec = importlib.util.spec_from_file_location("aura_extension_" + module_name, module_path)
+        if spec is None or spec.loader is None:
+            raise ValueError("Could not load extension.")
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        function = getattr(module, function_name, None)
+        if not callable(function):
+            raise ValueError("Extension function not found.")
+        result = function(**call_args)
+        json.dumps(result, ensure_ascii=False)
+        return {"extension": module_name, "function": function_name, "result": result}
     if name == "remember":
         return remember(workspace_path(), args.get("text", ""), args.get("category", "note"))
     if name == "recall_memory":
@@ -167,7 +192,7 @@ def run_agent(goal, max_steps=DEFAULT_STEPS, self_develop=False):
     system = (
         "You are AURA, an autonomous software and research agent. Work toward the user's goal "
         "iteratively. You may use ONLY these JSON tools: list_files{path}, read_file{path}, "
-        "write_file{path,content}, create_extension{name,code}, run_python{code,timeout}, install_package{package}, remember{text,category}, recall_memory{query,limit}, run_python_tests{}. Return exactly one JSON object: "
+        "write_file{path,content}, create_extension{name,code}, run_extension{name,function,args}, run_python{code,timeout}, install_package{package}, remember{text,category}, recall_memory{query,limit}, run_python_tests{}. Return exactly one JSON object: "
         '{"action":"tool","tool":"...","args":{...},"thought":"brief reason"} to call a tool, '
         'or {"action":"finish","response":"..."} when done. Use workspace-relative paths. '
         "Inspect before editing, make incremental changes, and run tests after code changes. You may execute Python scripts in the workspace and install Python packages with pip when needed. "
@@ -176,9 +201,9 @@ def run_agent(goal, max_steps=DEFAULT_STEPS, self_develop=False):
         "Python scripts run with the operating-system permissions of this app, so do not access secrets or perform destructive actions."
     )
     if self_develop:
-        system += ("\\nSELF-DEVELOPMENT MODE: The user explicitly asked AURA to improve itself. "
+        system += ("\nSELF-DEVELOPMENT MODE: The user explicitly asked AURA to improve itself. "
                    "Review the existing workspace and extension modules, identify a useful improvement, "
-                   "implement it as a reusable Python extension, add focused tests where feasible, "
+                   "implement it as a reusable Python extension, invoke it with run_extension, add focused tests where feasible, "
                    "run the tests, repair failures, and summarize exact files changed. Do not claim "
                    "the packaged application core or UI was modified: this mode develops workspace extensions only.")
     prior = recall(workspace_path(), limit=8)
