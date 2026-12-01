@@ -13,7 +13,7 @@ La licencia MIT se aplica solo a los materiales que el proyecto tiene derecho a 
 ## Estado de Windows 0.5.11
 
 - App Creator genera proyectos estructurados como JSON con archivos completos.
-- Permite guardar hasta 25 archivos fuente en `Documentos/AURA AI Projects/<proyecto>`.
+- Permite guardar hasta 25 archivos fuente en `Documentos/AURA AI Projects/<proyecto>`.\n- Incluye auditoría estática de rutas, tamaños y posibles secretos.\n- Añade compilación experimental para proyectos Node.js con `package-lock.json` y `scripts.build`, usando Docker Desktop. La instalación usa `npm ci --ignore-scripts`; build y pruebas se ejecutan sin red, con límites de recursos y sin capacidades adicionales. Requiere Docker instalado y abierto.
 - Valida rutas, tamaño y bloquea ejecutables y scripts de instalación.
 - Guardar archivos no ejecuta ni compila el código generado.
 
@@ -21,7 +21,7 @@ La licencia MIT se aplica solo a los materiales que el proyecto tiene derecho a 
 
 - Buscador abre DuckDuckGo; todavía no sintetiza fuentes dentro de AURA.
 - Companion usa motores locales compatibles y contexto de memoria local.
-- App Creator genera y guarda código fuente, pero no instala dependencias ni compila proyectos autónomamente.
+- App Creator genera y guarda código fuente. La compilación aislada inicial solo admite proyectos Node.js compatibles con npm y Docker; Android/Gradle, Python y proyectos nativos todavía no se compilan automáticamente.
 - Android incluye selección de GGUF e integración nativa llama.cpp en el código; hay que validar cada versión en CI y en dispositivos reales.
 - Sincronización PC–Android por LAN requiere configuración inicial, misma red y aplicaciones abiertas.
 

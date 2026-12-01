@@ -89,6 +89,61 @@ function auditProject(req,res){(async()=>{try{
  if(total>8000000)issues.push('Proyecto superior a 8 MB');
  return json(res,200,{ok:issues.length===0,files:x.files.length,totalBytes:total,issues,notice:'Auditoría estática heurística: no ejecuta código y no garantiza detectar todos los riesgos.'});
  }catch(e){return json(res,400,{error:'No se pudo revisar el proyecto: '+e.message})}})()}
+function runDockerBuild(project){
+ return new Promise((resolve,reject)=>{
+  const workspace=fs.mkdtempSync(path.join(os.tmpdir(),'aura-build-'));
+  const safeName=project.name.normalize('NFKD').replace(/[^a-zA-Z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48)||'AURA-Proyecto';
+  let total=0;
+  try{
+   for(const f of project.files){
+    const rel=f.path.replace(/\\/g,'/'),parts=rel.split('/');
+    if(!rel||rel.startsWith('/')||/^[A-Za-z]:/.test(rel)||parts.some(s=>!s||s==='.'||s==='..'||/[<>:"|?*]/.test(s)||/[\u0000-\u001f]/.test(s)||/[. ]$/.test(s)))throw Error('Ruta no permitida: '+rel);
+    if(/\\.(exe|dll|msi|bat|cmd|ps1|com|scr|lnk)$/i.test(rel))throw Error('Archivo ejecutable no permitido: '+rel);
+    const bytes=Buffer.byteLength(f.content,'utf8');if(bytes>500000)throw Error('Archivo supera 500 KB: '+rel);
+    total+=bytes;if(total>8000000)throw Error('Proyecto supera 8 MB');
+    const out=path.resolve(workspace,rel);if(!out.startsWith(workspace+path.sep))throw Error('Ruta fuera del proyecto');
+    fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,f.content,'utf8');
+   }
+   const pkgFile=path.join(workspace,'package.json'),lockFile=path.join(workspace,'package-lock.json');
+   if(!fs.existsSync(pkgFile)||!fs.existsSync(lockFile))throw Error('La compilación segura inicial solo admite proyectos Node.js con package.json y package-lock.json.');
+   const pkg=JSON.parse(fs.readFileSync(pkgFile,'utf8'));
+   if(!pkg||typeof pkg.scripts?.build!=='string'||!pkg.scripts.build.trim())throw Error('El proyecto debe declarar scripts.build en package.json.');
+   const hooks=Object.keys(pkg.scripts||{}).filter(k=>/^(pre|post)(install|prepare|build|test|start|publish|pack|version)$/i.test(k)||/^(install|prepare|prepublish|prepublishOnly|postinstall)$/i.test(k));
+   if(hooks.length)throw Error('Se bloquean scripts de ciclo de vida npm: '+hooks.join(', ')+'.');
+   const destRoot=path.resolve(app.getPath('documents'),'AURA AI Builds'),dest=path.resolve(destRoot,safeName);
+   if(!dest.startsWith(destRoot+path.sep))throw Error('Nombre de proyecto inválido');
+   if(fs.existsSync(dest))throw Error('Ya existe una compilación con ese nombre. Cambia el nombre del proyecto.');
+   const args=['run','--rm','--init','--memory=2g','--cpus=2','--pids-limit=128','--cap-drop=ALL','--security-opt=no-new-privileges','--mount','type=bind,source='+workspace+',target=/workspace','-w','/workspace','node:22-alpine','sh','-lc','npm ci --ignore-scripts --no-audit --no-fund'];
+   const install=spawn('docker',args,{windowsHide:true,stdio:['ignore','pipe','pipe']});
+   let logs='',settled=false;
+   const append=b=>{logs+=b.toString();if(logs.length>120000)logs=logs.slice(-120000)};
+   install.stdout.on('data',append);install.stderr.on('data',append);
+   const timer=setTimeout(()=>{if(!settled){settled=true;install.kill();reject(Object.assign(Error('Tiempo máximo de instalación excedido.'),{logs:logs.slice(-12000)}))}},5*60*1000);
+   install.on('error',e=>{if(settled)return;settled=true;clearTimeout(timer);reject(Object.assign(Error('No se pudo iniciar Docker. Instala y abre Docker Desktop: '+e.message),{logs}))});
+   install.on('close',code=>{
+    if(settled)return;clearTimeout(timer);if(code!==0){settled=true;return reject(Object.assign(Error('La instalación de dependencias falló (código '+code+').'),{logs:logs.slice(-12000)}))}
+    const command='npm run build'+(pkg.scripts.test?' && npm test -- --runInBand':'');
+    const buildArgs=['run','--rm','--init','--network=none','--memory=2g','--cpus=2','--pids-limit=128','--cap-drop=ALL','--security-opt=no-new-privileges','--read-only','--tmpfs','/tmp:rw,noexec,nosuid,size=256m','--mount','type=bind,source='+workspace+',target=/workspace','-w','/workspace','node:22-alpine','sh','-lc',command];
+    const child=spawn('docker',buildArgs,{windowsHide:true,stdio:['ignore','pipe','pipe']});
+    child.stdout.on('data',append);child.stderr.on('data',append);
+    const buildTimer=setTimeout(()=>{if(!settled){settled=true;child.kill();reject(Object.assign(Error('Tiempo máximo de compilación/pruebas excedido.'),{logs:logs.slice(-12000)}))}},10*60*1000);
+    child.on('error',e=>{if(settled)return;settled=true;clearTimeout(buildTimer);reject(Object.assign(Error('No se pudo ejecutar el contenedor de compilación: '+e.message),{logs}))});
+    child.on('close',buildCode=>{
+     if(settled)return;settled=true;clearTimeout(buildTimer);
+     if(buildCode!==0)return reject(Object.assign(Error('La compilación o las pruebas fallaron (código '+buildCode+').'),{logs:logs.slice(-12000)}));
+     const dist=path.join(workspace,'dist');if(!fs.existsSync(dist)||!fs.statSync(dist).isDirectory())return reject(Object.assign(Error('La compilación terminó, pero no creó la carpeta dist/.'),{logs:logs.slice(-12000)}));
+     try{fs.mkdirSync(destRoot,{recursive:true});fs.cpSync(dist,dest,{recursive:true,errorOnExist:true});resolve({directory:dest,logs:logs.slice(-12000),message:'Compilación y pruebas terminadas en contenedor Docker.'})}catch(e){reject(Object.assign(Error('No se pudieron guardar los artefactos: '+e.message),{logs:logs.slice(-12000)}))}
+    });
+   });
+  }catch(e){reject(e)}
+ });
+}
+function buildProject(req,res){(async()=>{let project;try{
+ project=JSON.parse(await body(req,10485760));
+ if(!project||typeof project.name!=='string'||!Array.isArray(project.files)||project.files.length<1||project.files.length>25)return json(res,400,{error:'Proyecto inválido.'});
+ const result=await runDockerBuild(project);
+ return json(res,200,{directory:result.directory,message:result.message,logs:result.logs});
+ }catch(e){return json(res,400,{error:e.message,logs:e.logs||''})}})()}
 function exportProject(req,res){(async()=>{let staging=null;try{
  const x=JSON.parse(await body(req,10485760));
  if(!x||typeof x.name!=='string'||!Array.isArray(x.files)||x.files.length<1||x.files.length>25)return json(res,400,{error:'Proyecto inválido: se permiten de 1 a 25 archivos.'});
@@ -114,7 +169,7 @@ function exportProject(req,res){(async()=>{let staging=null;try{
  return json(res,200,{directory:dest,files:prepared.length});
  }catch(e){if(staging)try{fs.rmSync(staging,{recursive:true,force:true})}catch{}return json(res,400,{error:e.message})}})()}
 function startLanSync(){return new Promise((resolve)=>{lanSyncServer=http.createServer(async(req,res)=>{if(!isPrivateLanAddress(req.socket.remoteAddress))return json(res,403,{error:'Solo se permiten conexiones desde redes privadas.'});if(req.method==='OPTIONS'){res.writeHead(204,{'Access-Control-Allow-Origin':'*','Access-Control-Allow-Headers':'Authorization,Content-Type','Access-Control-Allow-Methods':'GET,PUT,OPTIONS'});return res.end()}if(req.headers.authorization!=='Bearer '+syncToken)return json(res,401,{error:'Código de vinculación incorrecto'});if(req.url!=='/state')return json(res,404,{error:'Not found'});if(req.method==='GET')return json(res,200,readSyncState());if(req.method==='PUT'){try{const x=JSON.parse(await body(req,5*1024*1024));return json(res,200,writeSyncState(x))}catch(e){return json(res,400,{error:e.message})}}return res.writeHead(405).end()});lanSyncServer.once('error',()=>resolve(false));lanSyncServer.listen(SYNC_PORT,'0.0.0.0',()=>resolve(true))})}
-function startServer(){return new Promise((resolve,reject)=>{server=http.createServer((req,res)=>{let p;try{p=decodeURIComponent(new URL(req.url,appOrigin).pathname)}catch{return res.writeHead(400).end()}if(p==='/api/sync/info'&&req.method==='GET')return json(res,200,{port:SYNC_PORT,addresses:lanAddresses(),token:syncToken,available:!!lanSyncServer?.listening});if(p==='/api/sync/state'&&req.method==='GET')return json(res,200,readSyncState());if(p==='/api/sync/state'&&req.method==='POST'){(async()=>{try{return json(res,200,writeSyncState(JSON.parse(await body(req,5*1024*1024))))}catch(e){return json(res,400,{error:e.message})}})();return}if(p==='/api/engine'&&req.method==='POST')return proxy(req,res);if(p==='/api/search'&&req.method==='POST')return searchWeb(req,res);if(p==='/api/setup/status'&&req.method==='GET')return json(res,200,setupStatus());if(p==='/api/project/audit'&&req.method==='POST')return auditProject(req,res);if(p==='/api/project/export'&&req.method==='POST')return exportProject(req,res);if(p==='/api/setup/ollama'&&req.method==='POST'){if(process.platform!=='win32')return json(res,400,{error:'La instalación automática de Ollama está disponible en Windows.'});try{return json(res,202,startOllamaSetup())}catch(e){return json(res,500,{error:e.message})}}if(req.method!=='GET'&&req.method!=='HEAD')return res.writeHead(405,{Allow:'GET, HEAD, POST'}).end();if(p==='/health')return json(res,200,{app:'AURA AI',status:'ok'});if(p==='/')p='/index.html';const f=path.resolve(WEB_ROOT,'.'+p);if(!f.startsWith(WEB_ROOT+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.writeHead(200,{'Content-Type':MIME[path.extname(f).toLowerCase()]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':csp()});if(req.method==='HEAD')return res.end();fs.createReadStream(f).pipe(res)});server.once('error',reject);server.listen(0,HOST,()=>{appOrigin='http://'+HOST+':'+server.address().port;resolve()})})}
+function startServer(){return new Promise((resolve,reject)=>{server=http.createServer((req,res)=>{let p;try{p=decodeURIComponent(new URL(req.url,appOrigin).pathname)}catch{return res.writeHead(400).end()}if(p==='/api/sync/info'&&req.method==='GET')return json(res,200,{port:SYNC_PORT,addresses:lanAddresses(),token:syncToken,available:!!lanSyncServer?.listening});if(p==='/api/sync/state'&&req.method==='GET')return json(res,200,readSyncState());if(p==='/api/sync/state'&&req.method==='POST'){(async()=>{try{return json(res,200,writeSyncState(JSON.parse(await body(req,5*1024*1024))))}catch(e){return json(res,400,{error:e.message})}})();return}if(p==='/api/engine'&&req.method==='POST')return proxy(req,res);if(p==='/api/search'&&req.method==='POST')return searchWeb(req,res);if(p==='/api/setup/status'&&req.method==='GET')return json(res,200,setupStatus());if(p==='/api/project/audit'&&req.method==='POST')return auditProject(req,res);if(p==='/api/project/build'&&req.method==='POST')return buildProject(req,res);if(p==='/api/project/export'&&req.method==='POST')return exportProject(req,res);if(p==='/api/setup/ollama'&&req.method==='POST'){if(process.platform!=='win32')return json(res,400,{error:'La instalación automática de Ollama está disponible en Windows.'});try{return json(res,202,startOllamaSetup())}catch(e){return json(res,500,{error:e.message})}}if(req.method!=='GET'&&req.method!=='HEAD')return res.writeHead(405,{Allow:'GET, HEAD, POST'}).end();if(p==='/health')return json(res,200,{app:'AURA AI',status:'ok'});if(p==='/')p='/index.html';const f=path.resolve(WEB_ROOT,'.'+p);if(!f.startsWith(WEB_ROOT+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.writeHead(200,{'Content-Type':MIME[path.extname(f).toLowerCase()]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':csp()});if(req.method==='HEAD')return res.end();fs.createReadStream(f).pipe(res)});server.once('error',reject);server.listen(0,HOST,()=>{appOrigin='http://'+HOST+':'+server.address().port;resolve()})})}
 async function createWindow(){mainWindow=new BrowserWindow({width:1440,height:940,minWidth:900,minHeight:640,title:'AURA AI',backgroundColor:'#10131d',autoHideMenuBar:true,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webviewTag:false,devTools:!app.isPackaged}});mainWindow.webContents.setWindowOpenHandler(({url})=>{try{const u=new URL(url);if(['https:','http:'].includes(u.protocol))shell.openExternal(u.href)}catch{}return{action:'deny'}});mainWindow.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith(appOrigin+'/'))e.preventDefault()});await mainWindow.loadURL(appOrigin+'/');mainWindow.on('closed',()=>mainWindow=null)}
 app.whenReady().then(async()=>{try{await startLanSync();await startServer();await createWindow()}catch(e){await dialog.showMessageBox({type:'error',title:'AURA AI no pudo iniciar',message:'No se pudo iniciar el servidor local.',detail:e.message});app.quit()}});
 app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0&&server)createWindow()});app.on('before-quit',()=>{if(server)server.close();if(lanSyncServer)lanSyncServer.close()});app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit()});
