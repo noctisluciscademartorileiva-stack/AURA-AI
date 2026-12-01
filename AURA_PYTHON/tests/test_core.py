@@ -26,10 +26,10 @@ class CoreTests(unittest.TestCase):
                  {"title":"duplicate","url":"https://example.org","snippet":"b"}]):
             result = search("hello")
         self.assertEqual(len(result["results"]), 1)
-    def test_pages_are_bounded(self):
+    def test_pages_are_not_artificially_bounded_by_default(self):
         with patch.dict(os.environ, {}, clear=True), patch("aura_ai.search._ddg", return_value=[]) as fetch:
             search("hello", pages=999)
-        self.assertEqual(fetch.call_count, 5)
+        self.assertEqual(fetch.call_count, 999)
 
 if __name__ == "__main__":
     unittest.main()
