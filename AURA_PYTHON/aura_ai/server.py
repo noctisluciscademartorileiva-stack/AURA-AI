@@ -110,14 +110,14 @@ class Handler(BaseHTTPRequestHandler):
                             chunk = {"object": "chat.completion.chunk",
                                      "choices": [{"index": 0, "delta": {"content": fragment},
                                                   "finish_reason": None}]}
-                            raw = ("data: " + json.dumps(chunk, ensure_ascii=False) + "\\n\\n").encode("utf-8")
+                            raw = ("data: " + json.dumps(chunk, ensure_ascii=False) + "\n\n").encode("utf-8")
                             self.wfile.write(raw)
                             self.wfile.flush()
-                        self.wfile.write(b"data: [DONE]\\n\\n")
+                        self.wfile.write(b"data: [DONE]\n\n")
                         self.wfile.flush()
                     except (ProviderError, BrokenPipeError, ConnectionResetError) as exc:
                         if isinstance(exc, ProviderError):
-                            error = ("data: " + json.dumps({"error": str(exc)}) + "\\n\\n").encode("utf-8")
+                            error = ("data: " + json.dumps({"error": str(exc)}) + "\n\n").encode("utf-8")
                             try:
                                 self.wfile.write(error)
                                 self.wfile.flush()
