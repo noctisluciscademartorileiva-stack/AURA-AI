@@ -1,7 +1,7 @@
 {
   "name": "aura-ai-desktop",
-  "version": "0.5.8",
-  "description": "AURA AI Windows desktop application with intent routing and memory-aware local companion.",
+  "version": "0.5.9",
+  "description": "AURA AI desktop with structured project generation and safe source-file export.",
   "main": "desktop-main.cjs",
   "author": "AURA AI Project",
   "license": "UNLICENSED",
