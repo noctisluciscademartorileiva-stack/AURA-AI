@@ -83,3 +83,30 @@ class AuraMultimodal:
         imageio.mimsave(str(output),frames,fps=max(1,min(int(fps),60)))
         return {"video_file":str(output),"frames":len(frames)}
 MULTIMODAL=AuraMultimodal()
+
+    def generate_image(self,model,prompt,output_path,local_files_only=True):
+        try:
+            import torch
+            from diffusers import AutoPipelineForText2Image
+        except ImportError as exc:
+            raise RuntimeError("Install the video/image extras (diffusers and torch).") from exc
+        pipe=AutoPipelineForText2Image.from_pretrained(str(model),local_files_only=bool(local_files_only))
+        pipe=pipe.to("cuda" if torch.cuda.is_available() else "cpu")
+        result=pipe(str(prompt))
+        if not result.images: raise RuntimeError("Image model returned no images.")
+        output=Path(output_path).expanduser().resolve(); output.parent.mkdir(parents=True,exist_ok=True)
+        result.images[0].save(output)
+        return {"image_file":str(output),"bytes":output.stat().st_size}
+    def generate_video(self,model,prompt,output_path,fps=8,local_files_only=True):
+        try:
+            import torch
+            from diffusers import DiffusionPipeline
+        except ImportError as exc:
+            raise RuntimeError("Install the video extras (diffusers and torch).") from exc
+        pipe=DiffusionPipeline.from_pretrained(str(model),local_files_only=bool(local_files_only),trust_remote_code=False)
+        pipe=pipe.to("cuda" if torch.cuda.is_available() else "cpu")
+        result=pipe(prompt=str(prompt))
+        frames=getattr(result,"frames",None)
+        if frames and isinstance(frames[0],list): frames=frames[0]
+        if not frames: raise RuntimeError("The selected diffusion pipeline did not return video frames.")
+        return self.save_generated_video(frames,output_path,fps)
