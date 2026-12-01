@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AURA AI Shared Memories",
+  "type": "object",
+  "required": ["schema", "productId", "memories"],
+  "properties": {
+    "schema": { "const": "aura-memory-v1" },
+    "productId": { "const": "aura-ai" },
+    "updatedAt": { "type": "integer", "minimum": 0 },
+    "memories": {
+      "type": "array",
+      "maxItems": 100,
+      "items": {
+        "type": "object",
+        "required": ["text", "createdAt"],
+        "properties": {
+          "text": { "type": "string", "minLength": 1, "maxLength": 5000 },
+          "createdAt": { "type": "string", "maxLength": 64 }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
