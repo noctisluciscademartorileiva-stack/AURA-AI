@@ -49,7 +49,7 @@ Java_ai_aura_mobile_MainActivity_nativeGenerate(JNIEnv* env, jobject, jstring pr
     const uint32_t trained_context = llama_model_n_ctx_train(g_model);
     if (needed <= 0 || trained_context == 0 || (uint32_t) needed >= trained_context)
         return env->NewStringUTF("El prompt supera la ventana de contexto disponible para este modelo.");
-    const int32_t requested = std::max(1, (int) requested_max_tokens);
+    const int32_t requested = requested_max_tokens <= 0 ? (int32_t) (trained_context - (uint32_t) needed) : (int32_t) requested_max_tokens;
     const int32_t output_budget = std::min(requested, (int32_t) (trained_context - (uint32_t) needed));
     if (output_budget <= 0) return env->NewStringUTF("No queda espacio de contexto para generar una respuesta.");
     std::vector<llama_token> tokens((size_t) needed);
