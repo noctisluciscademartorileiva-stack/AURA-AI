@@ -6,7 +6,7 @@ Núcleo Python modular de AURA AI. Es una primera implementación funcional y ex
 - API HTTP local compatible con mensajes tipo OpenAI: `POST /v1/chat/completions`.
 - Adaptadores para Ollama y servidores OpenAI-compatible (por ejemplo llama.cpp server).
 - Catálogo declarativo de modelos con licencia, formato, procedencia y estado.
-- Búsqueda web extensible: DuckDuckGo HTML y proveedor SearXNG configurable, paginación y agregación de resultados.
+- Búsqueda web extensible: DuckDuckGo HTML y SearXNG configurable, paginación y agregación. Los topes impuestos por AURA son configurables y, por defecto, no limitan páginas, resultados por página, tamaño de respuesta, cuerpo HTTP ni tokens; cada proveedor, modelo y dispositivo conserva sus propios límites reales.
 - API de estado, modelos y búsqueda.
 - Solo biblioteca estándar de Python; no requiere dependencias para arrancar.
 
@@ -34,7 +34,7 @@ curl -X POST http://127.0.0.1:8765/v1/search -H "Content-Type: application/json"
 El catálogo es un índice de candidatos, no descarga pesos ni implica que estén integrados. Revisa licencia y ficha exacta antes de descargar o redistribuir. Open Weights no significa automáticamente Open Source. Los pesos grandes deben descargarse por separado desde sus fuentes oficiales.
 
 ## Seguridad y privacidad
-El servidor enlaza a localhost por defecto. No lo publiques directamente en Internet. Los proveedores remotos reciben las consultas enviadas a ellos; usa motores locales si no quieres transmitir prompts. La búsqueda respeta disponibilidad y condiciones técnicas de cada proveedor; no promete acceso ilimitado ni elude controles de acceso.
+El servidor enlaza a localhost por defecto. No lo publiques directamente en Internet. Los proveedores remotos reciben las consultas enviadas a ellos; usa motores locales si no quieres transmitir prompts. ## Límites configurables\nPor defecto, AURA no aplica topes propios a páginas de búsqueda, resultados por página, bytes de respuesta, tamaño del cuerpo HTTP ni tokens de salida. Puedes establecer límites explícitos mediante `AURA_MAX_SEARCH_PAGES`, `AURA_MAX_RESULTS_PER_PAGE`, `AURA_MAX_RESPONSE_BYTES`, `AURA_MAX_HTTP_BODY_BYTES`, `AURA_MAX_TOKENS` y `AURA_MAX_QUERY_CHARS`. Un valor `0` significa sin tope impuesto por AURA. `AURA_SEARCH_TIMEOUT` controla el tiempo de espera por petición.\n\nEsto no puede eliminar límites externos: motores de búsqueda, APIs, modelos, RAM/VRAM, CPU, almacenamiento, conexión, cuotas, licencias y leyes. AURA no evade CAPTCHA, autenticación, cuotas ni controles de acceso. No expongas el servidor sin autenticación y protección de red; la API local está pensada para localhost.
 
 ## Licencia
 Código propio de este núcleo bajo MIT, sujeto al archivo LICENSE de la raíz. Las dependencias, modelos, pesos y servicios externos mantienen sus propias licencias.
