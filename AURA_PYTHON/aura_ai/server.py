@@ -12,6 +12,10 @@ from .AURA_LEARN import AURA_LEARN
 from .AURA_DATASET import DATASETS
 from .AURA_EVALUATION import EVALUATION
 from .AURA_KNOWLEDGE_GRAPH import GRAPH
+from .AURA_MULTIMODAL import MULTIMODAL
+from .adult_mode import adult_mode_prompt, require_adult_confirmation
+from pathlib import Path
+import re
 
 
 def _limit(name, default=0):
@@ -118,6 +122,28 @@ class Handler(BaseHTTPRequestHandler):
                                         "limits": current_limits()})
             if self.path == "/v1/search":
                 return self._json(200, search(data.get("query", ""), data.get("pages", 1), data.get("per_page", 20)))
+            if self.path in ("/v1/images/generations", "/v1/videos/generations"):
+                model = str(data.get("model", "")).strip()
+                prompt = str(data.get("prompt", "")).strip()
+                if not model or len(model) > 512:
+                    return self._json(400, {"error": "A valid local model identifier/path is required."})
+                if not prompt or len(prompt) > 20000:
+                    return self._json(400, {"error": "Prompt must contain 1-20000 characters."})
+                output_name = str(data.get("output_name", "aura_generation")).strip()
+                if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", output_name):
+                    return self._json(400, {"error": "output_name must be a safe filename without directories."})
+                media_root = Path(os.getenv("AURA_MEDIA_DIR") or (Path.home() / ".aura-ai" / "media")).expanduser().resolve()
+                media_root.mkdir(parents=True, exist_ok=True)
+                local_only = bool(data.get("local_files_only", True))
+                if self.path == "/v1/images/generations":
+                    output = media_root / (output_name + ".png")
+                    result = MULTIMODAL.generate_image(model, prompt + "\\nNon-explicit, safe-for-work visual content.", output, local_only)
+                else:
+                    output = media_root / (output_name + ".mp4")
+                    result = MULTIMODAL.generate_video(model, prompt + "\\nNon-explicit visual content; no sexual nudity.", output,
+                                                       int(data.get("fps", 8)), local_only)
+                return self._json(200, {"created": True, "modality": "image" if output.suffix == ".png" else "video",
+                                        "result": result, "note": "Generation ran locally using the selected model; hardware, model compatibility and model license apply."})
             if self.path == "/v1/chat/completions":
                 messages = data.get("messages")
                 if not isinstance(messages, list) or not messages:
@@ -127,8 +153,14 @@ class Handler(BaseHTTPRequestHandler):
                 cap = _limit("AURA_MAX_TOKENS")
                 if cap and max_tokens is not None:
                     max_tokens = min(max_tokens, cap)
-                # One shared AURA identity is prepended to every model-backed chat mode.
-                messages = [{"role": "system", "content": AURA_IDENTITY_PROMPT}] + messages
+                # Adult mode is opt-in per request and requires explicit 18+ self-attestation.
+                adult_enabled = bool(data.get("adult_mode", False))
+                if adult_enabled:
+                    require_adult_confirmation(data.get("age_confirmed") is True)
+                system_prompt = AURA_IDENTITY_PROMPT
+                if adult_enabled:
+                    system_prompt += "\\n" + adult_mode_prompt()
+                messages = [{"role": "system", "content": system_prompt}] + messages
                 if data.get("stream") is True:
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream; charset=utf-8")
