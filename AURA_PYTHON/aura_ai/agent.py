@@ -206,7 +206,15 @@ def _tool(name, args):
         return MODELS.register(args.get("name"), args.get("location"), args.get("kind", "language"), args.get("code_license", "unknown"), args.get("weights_license", "unknown"), args.get("source", "local"))
     if name == "propose_evolution":
         return EVOLUTION.propose(args.get("name"), args.get("description", ""), args.get("files", []), args.get("tests", []))
-    if name == "train_mlp_classifier":\n        return train_mlp_classifier(args.get("features"), args.get("labels"), args.get("hidden_sizes", [128,64]), args.get("epochs", 5), args.get("batch_size", 32), args.get("learning_rate", 0.001), args.get("device", "auto"), args.get("output_path"))\n    if name == "train_reinforcement_agent":\n        return train_reinforcement_agent(args.get("env_id"), args.get("total_timesteps", 10000), args.get("algorithm", "PPO"), args.get("output_dir"))\n    if name == "generate_image":\n        return MULTIMODAL.generate_image(args.get("model"), args.get("prompt"), args.get("output_path"), args.get("local_files_only", True))\n    if name == "generate_video":\n        return MULTIMODAL.generate_video(args.get("model"), args.get("prompt"), args.get("output_path"), args.get("fps", 8), args.get("local_files_only", True))\n    if name == "research_url":
+    if name == "train_mlp_classifier":
+        return train_mlp_classifier(args.get("features"), args.get("labels"), args.get("hidden_sizes", [128,64]), args.get("epochs", 5), args.get("batch_size", 32), args.get("learning_rate", 0.001), args.get("device", "auto"), args.get("output_path"))
+    if name == "train_reinforcement_agent":
+        return train_reinforcement_agent(args.get("env_id"), args.get("total_timesteps", 10000), args.get("algorithm", "PPO"), args.get("output_dir"))
+    if name == "generate_image":
+        return MULTIMODAL.generate_image(args.get("model"), args.get("prompt"), args.get("output_path"), args.get("local_files_only", True))
+    if name == "generate_video":
+        return MULTIMODAL.generate_video(args.get("model"), args.get("prompt"), args.get("output_path"), args.get("fps", 8), args.get("local_files_only", True))
+    if name == "research_url":
         return fetch_research_url(args.get("url"), args.get("domain", "general"))
     if name == "ingest_learning_file":
         return ingest_learning_file(args.get("path"), args.get("domain", "general"))
