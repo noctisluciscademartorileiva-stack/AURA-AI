@@ -24,9 +24,15 @@ class _DDGParser(HTMLParser):
             self.results[-1]["snippet"] += data
     def handle_endtag(self, tag):
         if tag == "a" and self._current is not None:
-            url = self._current["url"]
+            url = urllib.parse.urljoin("https://html.duckduckgo.com", self._current["url"])
             parsed = urllib.parse.urlparse(url)
-            if parsed.scheme in ("http", "https"):
+            if parsed.hostname and parsed.hostname.endswith("duckduckgo.com"):
+                target = urllib.parse.parse_qs(parsed.query).get("uddg", [])
+                if target:
+                    url = target[0]
+                    parsed = urllib.parse.urlparse(url)
+            if parsed.scheme in ("http", "https") and parsed.hostname:
+                self._current["url"] = url
                 self._current["snippet"] = ""
                 self.results.append(self._current)
             self._current = None
