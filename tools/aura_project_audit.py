@@ -4,21 +4,24 @@
 This tool never executes generated code and never writes project files.
 """
 from __future__ import annotations
-import argparse, json, re, sys
+import argparse
+import json
+import re
+import sys
 from pathlib import PurePosixPath
 from typing import Any
 
 MAX_FILES, MAX_FILE_BYTES, MAX_TOTAL_BYTES = 25, 500_000, 8_000_000
 BLOCKED_SUFFIXES = {".exe", ".dll", ".msi", ".bat", ".cmd", ".ps1", ".com", ".scr", ".lnk"}
-RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\..*)?$", re.IGNORECASE)
+RESERVED = re.compile(r"^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$", re.IGNORECASE)
 SECRET_PATTERNS = [
-    ("possible API key", re.compile(r"(?i)\\b(api[_-]?key|secret[_-]?key)\\s*[:=]\\s*['\\\"][^'\\\"]{8,}")),
+    ("possible API key", re.compile(r"""(?i)\b(api[_-]?key|secret[_-]?key)\s*[:=]\s*['"][^'"]{8,}""")),
     ("possible private key", re.compile(r"-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----")),
-    ("possible token", re.compile(r"(?i)\\b(access[_-]?token|refresh[_-]?token)\\s*[:=]\\s*['\\\"][^'\\\"]{8,}")),
+    ("possible token", re.compile(r"""(?i)\b(access[_-]?token|refresh[_-]?token)\s*[:=]\s*['"][^'"]{8,}""")),
 ]
 
 def validate_path(raw: Any) -> str | None:
-    if not isinstance(raw, str) or not raw or "\\\\" in raw:
+    if not isinstance(raw, str) or not raw or "\\" in raw:
         return "invalid or empty relative path"
     if raw.startswith("/") or re.match(r"^[A-Za-z]:", raw):
         return "absolute path is not allowed"
@@ -50,18 +53,22 @@ def audit(project: Any) -> list[str]:
     for index, item in enumerate(files):
         label = f"files[{index}]"
         if not isinstance(item, dict):
-            issues.append(f"{label}: entry must be an object"); continue
+            issues.append(f"{label}: entry must be an object")
+            continue
         path, content = item.get("path"), item.get("content")
         error = validate_path(path)
         if error:
-            issues.append(f"{label}: {error}: {path!r}"); continue
+            issues.append(f"{label}: {error}: {path!r}")
+            continue
         key = path.casefold()
         if key in seen:
             issues.append(f"{label}: duplicate path (case-insensitive): {path}")
         seen.add(key)
         if not isinstance(content, str):
-            issues.append(f"{label}: content must be text: {path}"); continue
-        size = len(content.encode("utf-8")); total += size
+            issues.append(f"{label}: content must be text: {path}")
+            continue
+        size = len(content.encode("utf-8"))
+        total += size
         if size > MAX_FILE_BYTES:
             issues.append(f"{label}: file exceeds 500 KB: {path}")
         for description, pattern in SECRET_PATTERNS:
@@ -79,10 +86,12 @@ def main() -> int:
         raw = sys.stdin.read() if args.project_json == "-" else open(args.project_json, encoding="utf-8").read()
         issues = audit(json.loads(raw))
     except (OSError, UnicodeError, json.JSONDecodeError) as exc:
-        print(f"ERROR: {exc}", file=sys.stderr); return 2
+        print(f"ERROR: {exc}", file=sys.stderr)
+        return 2
     if issues:
         print("AURA project audit: REVIEW REQUIRED")
-        for issue in issues: print(f"- {issue}")
+        for issue in issues:
+            print(f"- {issue}")
         return 1
     print("AURA project audit: PASS (static checks only; code was not executed)")
     return 0
