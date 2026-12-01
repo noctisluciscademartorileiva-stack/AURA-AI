@@ -27,6 +27,11 @@ class MainActivity : Activity() {
     private var ggufName = "Ningún GGUF seleccionado"
     private val history = JSONArray()
     private lateinit var sendButton: Button
+    private lateinit var syncAddress: EditText
+    private lateinit var syncCode: EditText
+    private var localUpdatedAt = 0L
+    private val syncHandler = android.os.Handler(android.os.Looper.getMainLooper())
+    private val syncLoop = object : Runnable { override fun run() { syncConversation(); syncHandler.postDelayed(this, 15000) } }
     private val prefs by lazy { getSharedPreferences("aura_chat", MODE_PRIVATE) }
     private val candidates = listOf(8080, 1234, 11434, 4891, 1337, 5001)
 
@@ -38,8 +43,10 @@ class MainActivity : Activity() {
         buildUi()
         status.text = "AURA lista · " + nativeRuntimeVersion()
         restoreConversation()
+        localUpdatedAt = prefs.getLong("conversation_updated_at", 0L)
         if (history.length() == 0) addMessage("AURA", "Hola. Soy AURA AI. Puedes importar una conversación compartida o conectarte a un motor compatible.")
         autoConnect()
+        syncHandler.postDelayed(syncLoop, 15000)
     }
 
     private fun buildUi() {
@@ -73,6 +80,12 @@ class MainActivity : Activity() {
         actions.addView(button("Importar") { importConversation() }, weightWrap())
         actions.addView(button("Exportar") { exportConversation() }, weightWrap())
         root.addView(actions)
+        root.addView(label("Sincronización con tu PC (misma Wi-Fi)", 13f))
+        syncAddress = EditText(this).apply { setSingleLine(); hint = "http://IP-DE-TU-PC:47832"; setText(prefs.getString("sync_address", "")); setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt()) }
+        root.addView(syncAddress, matchWrap())
+        syncCode = EditText(this).apply { setSingleLine(); hint = "Código mostrado en AURA para Windows"; setText(prefs.getString("sync_code", "")); setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt()) }
+        root.addView(syncCode, matchWrap())
+        root.addView(button("Vincular / sincronizar ahora") { syncConversation(true) }, matchWrap())
         root.addView(label(ggufName, 12f))
         val scroll = ScrollView(this)
         messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4, 12, 4, 12) }
@@ -96,7 +109,8 @@ class MainActivity : Activity() {
         val role = if (who == "Tú") "user" else "assistant"
         history.put(JSONObject().put("role", role).put("content", text))
         while (history.length() > 40) history.remove(0)
-        prefs.edit().putString("history", history.toString()).apply()
+        localUpdatedAt = System.currentTimeMillis()
+        prefs.edit().putString("history", history.toString()).putLong("conversation_updated_at", localUpdatedAt).apply()
         val v = TextView(this).apply {
             this.text = "$who: $text"; textSize = 15f; setTextColor(0xFFF2F3FA.toInt())
             setPadding(8, 8, 8, 8)
@@ -189,7 +203,8 @@ class MainActivity : Activity() {
                         messages.addView(view)
                     }
                 }
-                prefs.edit().putString("history", history.toString()).apply()
+                localUpdatedAt = System.currentTimeMillis()
+                prefs.edit().putString("history", history.toString()).putLong("conversation_updated_at", localUpdatedAt).apply()
                 status.text = "Conversación importada: ${history.length()} mensajes"
             } catch (e: Exception) { status.text = "No se pudo importar: ${e.message}" }
             return
@@ -217,6 +232,52 @@ class MainActivity : Activity() {
                 (messages.parent as? View)?.let { }
                 status.text = ggufName
             }
+        }
+    }
+
+    private fun syncConversation(showResult: Boolean = false) {
+        val base = syncAddress.text.toString().trim().trimEnd("/")
+        val code = syncCode.text.toString().trim()
+        if (base.isBlank() || code.isBlank()) { if (showResult) status.text = "Introduce la dirección y el código que muestra AURA en Windows."; return }
+        prefs.edit().putString("sync_address", base).putString("sync_code", code).apply()
+        io.execute {
+            try {
+                fun request(method: String, payload: JSONObject? = null): JSONObject {
+                    val conn = (URL(base + "/state").openConnection() as HttpURLConnection)
+                    conn.requestMethod = method; conn.connectTimeout = 5000; conn.readTimeout = 8000
+                    conn.setRequestProperty("Authorization", "Bearer " + code)
+                    if (payload != null) { conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json"); conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) } }
+                    val responseCode = conn.responseCode
+                    val stream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
+                    val responseText = stream.bufferedReader().use { it.readText() }
+                    if (responseCode !in 200..299) throw IllegalStateException("HTTP " + responseCode + ": " + responseText)
+                    return JSONObject(responseText)
+                }
+                val remote = request("GET")
+                val remoteTime = remote.optLong("updatedAt", 0L)
+                if (localUpdatedAt > remoteTime) {
+                    request("PUT", JSONObject().put("schema", "aura-conversation-v1").put("productId", "aura-ai").put("updatedAt", localUpdatedAt).put("messages", history))
+                    runOnUiThread { status.text = "Conversación enviada a tu PC · sincronizada" }
+                } else if (remoteTime > localUpdatedAt) {
+                    val incoming = remote.optJSONArray("messages") ?: JSONArray()
+                    runOnUiThread {
+                        while (history.length() > 0) history.remove(0)
+                        messages.removeAllViews()
+                        for (i in 0 until incoming.length()) {
+                            val item = incoming.optJSONObject(i) ?: continue
+                            val role = item.optString("role"); val content = item.optString("content")
+                            if (role !in listOf("user", "assistant") || content.isBlank()) continue
+                            history.put(JSONObject().put("role", role).put("content", content))
+                            val who = if (role == "user") "Tú" else "AURA"
+                            val view = TextView(this).apply { text = "$" + "who: $" + "content"; textSize = 15f; setTextColor(0xFFF2F3FA.toInt()); setPadding(8,8,8,8) }
+                            messages.addView(view)
+                        }
+                        localUpdatedAt = remoteTime
+                        prefs.edit().putString("history", history.toString()).putLong("conversation_updated_at", localUpdatedAt).apply()
+                        status.text = "Conversación recibida desde tu PC · sincronizada"
+                    }
+                } else if (showResult) runOnUiThread { status.text = "AURA PC y Android ya están sincronizados." }
+            } catch (e: Exception) { if (showResult) runOnUiThread { status.text = "No se pudo sincronizar: $" + "{" + "e.message}. Comprueba Wi-Fi y firewall." } }
         }
     }
 
@@ -249,5 +310,5 @@ class MainActivity : Activity() {
         }
     }
 
-    override fun onDestroy() { io.shutdownNow(); super.onDestroy() }
+    override fun onDestroy() { syncHandler.removeCallbacks(syncLoop); io.shutdownNow(); super.onDestroy() }
 }
