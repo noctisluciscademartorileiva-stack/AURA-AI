@@ -23,8 +23,7 @@
     "files": ["desktop-main.cjs", "package.json", "03_WINDOWS_DESKTOP/**/*"],
     "win": {
       "target": ["nsis", "portable"],
-      "artifactName": "AURA-AI-${version}-${target}.${ext}",
-      "publisherName": "AURA AI Project"
+      "artifactName": "AURA-AI-${version}-${target}.${ext}"
     },
     "nsis": {
       "oneClick": false,
