@@ -45,7 +45,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/agent/status":
             return self._json(200, {"agent": "AURA Python Agent", "available": True,
                                     "workspace": str(workspace_path()),
-                                    "tools": ["list_files", "read_file", "write_file", "create_extension", "run_python", "install_package", "remember", "recall_memory", "run_python_tests"], "self_development": True, "streaming": True})
+                                    "tools": ["list_files", "read_file", "write_file", "create_extension", "run_extension", "run_python", "install_package", "remember", "recall_memory", "run_python_tests"], "self_development": True, "streaming": True})
         return self._json(404, {"error": "Not found"})
     def do_POST(self):
         try:
