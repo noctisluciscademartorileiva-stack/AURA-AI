@@ -1,6 +1,6 @@
 {
   "name": "aura-ai-desktop",
-  "version": "0.5.12",
+  "version": "0.5.13",
   "description": "AURA AI desktop with source research, shared memory and automatic local-engine reconnection.",
   "main": "desktop-main.cjs",
   "author": "AURA AI Project",
