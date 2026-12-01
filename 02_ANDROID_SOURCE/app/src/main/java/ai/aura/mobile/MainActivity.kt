@@ -545,7 +545,8 @@ class MainActivity : Activity() {
                     append("Assistant:")
                 }
                 if (nativeModelReady) nativeGenerate(localPrompt) else {
-                configurePythonCore()\n                val conn = (URL("http://127.0.0.1:8765/v1/chat/completions").openConnection() as HttpURLConnection)
+                configurePythonCore()
+                val conn = (URL("http://127.0.0.1:8765/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
                 conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
                 val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
