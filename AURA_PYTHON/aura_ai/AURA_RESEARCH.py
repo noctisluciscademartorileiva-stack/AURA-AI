@@ -15,7 +15,7 @@ def ingest_file(path, domain="general"):
     p = Path(path).expanduser().resolve()
     if not p.is_file() or p.stat().st_size > 20_000_000:
         raise ValueError("File missing or larger than 20 MB.")
-    return ingest_text(p.read_text(encoding="utf-8"), str(p), domain)
+    suffix=p.suffix.lower()\n    if suffix in (".txt", ".md", ".csv", ".json", ".xml", ".html", ".htm"):\n        text=p.read_text(encoding="utf-8")\n        if suffix in (".html", ".htm"):\n            text=html.unescape(re.sub(r"<script[\\s\\S]*?</script>|<style[\\s\\S]*?</style>|<[^>]+>"," ",text,flags=re.I))\n    elif suffix == ".pdf":\n        try: from pypdf import PdfReader\n        except ImportError as exc: raise RuntimeError("Install the documents extra to read PDFs.") from exc\n        text="\\n".join(page.extract_text() or "" for page in PdfReader(str(p)).pages)\n    elif suffix == ".docx":\n        try: from docx import Document\n        except ImportError as exc: raise RuntimeError("Install the documents extra to read DOCX files.") from exc\n        text="\\n".join(paragraph.text for paragraph in Document(str(p)).paragraphs)\n    else:\n        raise ValueError("Supported documents: TXT, Markdown, CSV, JSON, XML, HTML, PDF and DOCX.")\n    return ingest_text(text,str(p),domain)
 
 class _NoRedirect(HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
