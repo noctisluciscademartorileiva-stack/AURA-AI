@@ -1,0 +1,30 @@
+{
+  "product": "AURA AI",
+  "productId": "aura-ai",
+  "identity": {
+    "id": "aura",
+    "name": "AURA",
+    "principle": "Una sola inteligencia y un solo producto en todos los dispositivos."
+  },
+  "platforms": [
+    "windows",
+    "android"
+  ],
+  "sharedCapabilities": [
+    "companion",
+    "web-research",
+    "app-creator",
+    "memory",
+    "model-management"
+  ],
+  "modelPolicy": {
+    "providers": "Intercambiables; la identidad AURA no depende de un proveedor o modelo concreto.",
+    "localFirst": true,
+    "gguf": "Prioridad para motores locales compatibles cuando el dispositivo pueda ejecutarlos."
+  },
+  "dataCompatibility": {
+    "memoryFormat": "aura-memory-v1",
+    "conversationFormat": "aura-conversation-v1",
+    "sync": "La sincronización entre dispositivos requiere un servicio o una transferencia explícita; no se simula sincronización automática."
+  }
+}

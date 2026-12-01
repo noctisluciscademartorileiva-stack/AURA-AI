@@ -1,4 +1,8 @@
-# AURA AI 0.5.11 — Windows
+# AURA AI — producto multiplataforma
+
+**Una sola AURA, disponible en Windows y Android.** Consulta AURA_CORE/PLATFORM_CONTRACT.md para las reglas de identidad y compatibilidad.
+
+# Estado de Windows 0.5.11
 
 ## Mejoras
 - App Creator genera proyectos estructurados como JSON con archivos completos.

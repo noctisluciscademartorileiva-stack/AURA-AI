@@ -53,7 +53,7 @@ class MainActivity : Activity() {
         }
         val title = label("AURA AI", 27f).apply { typeface = Typeface.DEFAULT_BOLD }
         root.addView(title)
-        root.addView(label("Companion · Motores locales · GGUF", 14f))
+        root.addView(label("AURA única · Companion · Motores locales · GGUF", 14f))
         status = label("Detectando motores…", 13f)
         root.addView(status)
         endpoint = EditText(this).apply {
@@ -197,7 +197,7 @@ class MainActivity : Activity() {
                 val conn = (URL("$base/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
                 conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
-                val requestMessages = JSONArray().put(JSONObject().put("role", "system").put("content", "Eres AURA, una asistente útil. Responde en el idioma del usuario y conserva el contexto de esta conversación."))
+                val requestMessages = JSONArray().put(JSONObject().put("role", "system").put("content", "Eres AURA AI, una única inteligencia compartida entre sus versiones de PC y Android. Mantén la misma identidad, responde en el idioma del usuario y conserva el contexto disponible."))
                 for (i in 0 until history.length()) requestMessages.put(history.getJSONObject(i))
                 val payload = JSONObject().put("model", selectedModel)
                     .put("messages", requestMessages)
