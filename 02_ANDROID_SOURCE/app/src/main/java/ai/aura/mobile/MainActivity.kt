@@ -361,13 +361,17 @@ class MainActivity : Activity() {
                     n == 4 && nativeValidateGguf(header)
                 } ?: false
                 if (!valid) throw IllegalArgumentException("Archivo inválido: no se reconoce la cabecera GGUF")
+                val tempFile = java.io.File(filesDir, "aura-model-new.gguf")
                 val modelFile = java.io.File(filesDir, "aura-model.gguf")
+                tempFile.delete()
                 contentResolver.openInputStream(uri)?.use { input ->
-                    modelFile.outputStream().use { output -> input.copyTo(output) }
+                    tempFile.outputStream().use { output -> input.copyTo(output) }
                 } ?: throw IllegalArgumentException("No se pudo copiar el GGUF al almacenamiento privado")
-                val result = nativeLoadModel(modelFile.absolutePath)
+                val result = nativeLoadModel(tempFile.absolutePath)
                 nativeModelReady = result == "OK"
-                if (!nativeModelReady) throw IllegalStateException(result)
+                if (!nativeModelReady) { tempFile.delete(); throw IllegalStateException(result) }
+                if (modelFile.exists()) modelFile.delete()
+                if (!tempFile.renameTo(modelFile)) throw IllegalStateException("No se pudo guardar el modelo en su ubicación definitiva")
                 prefs.edit().putString("gguf_path", modelFile.absolutePath).apply()
                 runOnUiThread { ggufName = "GGUF cargado: ${uri.lastPathSegment ?: "modelo local"}"; status.text = "Motor GGUF nativo listo para responder." }
             } catch (e: Exception) {
