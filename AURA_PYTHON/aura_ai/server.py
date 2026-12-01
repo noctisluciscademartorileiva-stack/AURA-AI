@@ -8,6 +8,9 @@ from .engine import AURA_ENGINE
 from .search import search
 from .settings import apply_chat_command, current_limits, save_limits
 from .agent import run_agent, workspace_path
+from .AURA_LEARN import AURA_LEARN
+from .AURA_DATASET import DATASETS
+from .AURA_EVALUATION import EVALUATION
 
 
 def _limit(name, default=0):
@@ -43,6 +46,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"data": list_models()})
         if self.path == "/v1/config":
             return self._json(200, {"limits": current_limits()})
+        if self.path == "/v1/learning/status":
+            return self._json(200, AURA_LEARN.status())
         if self.path == "/v1/agent/status":
             return self._json(200, {"agent": "AURA Python Agent", "available": True,
                                     "workspace": str(workspace_path()),
@@ -51,6 +56,14 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             data = self._body()
+            if self.path == "/v1/learning/ingest":
+                return self._json(200, AURA_LEARN.learn_text(data.get("text", ""), data.get("source", "user-provided"), data.get("domain", "general")))
+            if self.path == "/v1/learning/search":
+                return self._json(200, {"results": AURA_LEARN.search_knowledge(data.get("query", ""), data.get("limit", 8), data.get("domain"))})
+            if self.path == "/v1/learning/datasets":
+                return self._json(200, DATASETS.add(data.get("name", "training"), data.get("records", [])))
+            if self.path == "/v1/learning/evaluate":
+                return self._json(200, EVALUATION.record(data.get("name", "evaluation"), data.get("metrics", {}), data.get("notes", ""), data.get("baseline")))
             if self.path in ("/v1/agent/run", "/v1/agent/self-develop"):
                 result = run_agent(data.get("goal", ""), data.get("max_steps", 12),
                                    self_develop=(self.path == "/v1/agent/self-develop" or bool(data.get("self_develop", False))),
