@@ -43,7 +43,7 @@ The agent also exposes corresponding learning, graph, model registration, traini
 ## Training
 
 - train_mlp_classifier trains a small PyTorch classifier from scratch on supplied numeric features and class-index labels, saving a checkpoint.
-- fit_sklearn accepts a supplied estimator for supervised fitting (with labels) or unsupervised fitting (without labels).
+- fit_sklearn_builtin selects an allowlisted sklearn classifier, regressor, clustering model, anomaly detector or PCA model for supervised or unsupervised fitting.
 - train_transformer_lora_from_files loads a local model and JSONL dataset and fine-tunes it with PEFT LoRA.
 - train_reinforcement_agent trains supported Stable-Baselines3 policies in a Gymnasium environment.
 - optimize_parameters evaluates a finite candidate list rather than running an uncontrolled search.
