@@ -5,7 +5,7 @@ const HOST='127.0.0.1',WEB_ROOT=path.resolve(__dirname,'03_WINDOWS_DESKTOP'),ALL
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
 let server,mainWindow,appOrigin,setupChild=null;
 const setupDir=app.getPath('userData'),setupStateFile=path.join(setupDir,'engine-setup-state.json'),setupLogFile=path.join(setupDir,'engine-setup.log');
-function getSetupState(){try{return JSON.parse(fs.readFileSync(setupStateFile,'utf8'))}catch{return{state:'idle',message:'Preparación no iniciada.'}}}
+function getSetupState(){try{return JSON.parse(fs.readFileSync(setupStateFile,'utf8').replace(/^\\uFEFF/,''))}catch{return{state:'idle',message:'Preparación no iniciada.'}}}
 function startOllamaSetup(){const current=getSetupState();if(current.state==='running')return{started:true,message:'La preparación ya está en marcha.'};fs.mkdirSync(setupDir,{recursive:true});fs.writeFileSync(setupLogFile,'AURA AI - preparación del motor local\r\n');const script=String.raw`$ErrorActionPreference='Stop'
 $state=Join-Path $PSScriptRoot 'engine-setup-state.json'
 $log=Join-Path $PSScriptRoot 'engine-setup.log'
@@ -13,6 +13,7 @@ function Set-State([string]$s,[string]$m){@{state=$s;message=$m;updatedAt=(Get-D
 try {
  Set-State 'running' 'Comprobando Ollama…'
  $ollama=(Get-Command ollama.exe -ErrorAction SilentlyContinue).Source
+ if(-not $ollama){$paths=@((Join-Path $env:LOCALAPPDATA 'Programs\\Ollama\\ollama.exe'),(Join-Path $env:ProgramFiles 'Ollama\\ollama.exe'));$ollama=$paths|Where-Object{Test-Path $_}|Select-Object -First 1}
  if(-not $ollama){
   Set-State 'running' 'Descargando instalador oficial de Ollama…'
   $installer=Join-Path $env:TEMP 'AURA-OllamaInstall.ps1'
