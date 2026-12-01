@@ -8,9 +8,11 @@ def data_root():
     return root.resolve()
 
 def safe_name(value):
-    value = re.sub(r"[^a-zA-Z0-9_.-]+", "-", str(value or "").strip()).strip("-.")
-    if not value or len(value) > 80: raise ValueError("Invalid name (1-80 safe characters required).")
-    return value
+    raw = str(value or "").strip()
+    if (not raw or len(raw) > 80 or raw in (".", "..")
+            or "/" in raw or "\\\\" in raw or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", raw)):
+        raise ValueError("Invalid name (1-80 safe characters required; path separators are forbidden).")
+    return raw
 
 def write_json(path, value):
     path = Path(path); path.parent.mkdir(parents=True, exist_ok=True)
