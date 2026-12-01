@@ -57,7 +57,13 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             data = self._body()
-            if self.path == "/v1/learning/graph/nodes":\n                return self._json(200, GRAPH.add_node(data.get("node_id"), data.get("label"), data.get("kind", "concept"), data.get("source", "api")))\n            if self.path == "/v1/learning/graph/edges":\n                return self._json(200, GRAPH.add_edge(data.get("source_id"), data.get("relation"), data.get("target_id"), data.get("source_ref", "api")))\n            if self.path == "/v1/learning/graph/search":\n                return self._json(200, GRAPH.neighborhood(data.get("node_id"), data.get("depth", 1), data.get("limit", 100)))\n            if self.path == "/v1/learning/ingest":
+            if self.path == "/v1/learning/graph/nodes":
+                return self._json(200, GRAPH.add_node(data.get("node_id"), data.get("label"), data.get("kind", "concept"), data.get("source", "api")))
+            if self.path == "/v1/learning/graph/edges":
+                return self._json(200, GRAPH.add_edge(data.get("source_id"), data.get("relation"), data.get("target_id"), data.get("source_ref", "api")))
+            if self.path == "/v1/learning/graph/search":
+                return self._json(200, GRAPH.neighborhood(data.get("node_id"), data.get("depth", 1), data.get("limit", 100)))
+            if self.path == "/v1/learning/ingest":
                 return self._json(200, AURA_LEARN.learn_text(data.get("text", ""), data.get("source", "user-provided"), data.get("domain", "general")))
             if self.path == "/v1/learning/search":
                 return self._json(200, {"results": AURA_LEARN.search_knowledge(data.get("query", ""), data.get("limit", 8), data.get("domain"))})
