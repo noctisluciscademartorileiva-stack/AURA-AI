@@ -1,7 +1,7 @@
 {
   "name": "aura-ai-desktop",
-  "version": "0.5.9",
-  "description": "AURA AI desktop with structured project generation and safe source-file export.",
+  "version": "0.5.10",
+  "description": "AURA AI desktop with safer atomic project export and local AI engines.",
   "main": "desktop-main.cjs",
   "author": "AURA AI Project",
   "license": "UNLICENSED",

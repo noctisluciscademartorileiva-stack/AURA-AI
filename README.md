@@ -1,4 +1,4 @@
-# AURA AI 0.5.9 — Windows
+# AURA AI 0.5.10 — Windows
 
 ## Mejoras
 - App Creator genera proyectos estructurados como JSON con archivos completos.
@@ -14,3 +14,9 @@
 
 ## Compilar
 `npm install` y `npm run check:desktop`, luego `npm run build:win`.
+
+## AURA 0.5.10
+- La exportación del creador valida todas las rutas antes de escribir.
+- Rechaza rutas duplicadas, nombres reservados de Windows, archivos ejecutables y scripts de instalación.
+- Escribe primero en una carpeta temporal y publica el proyecto al finalizar; no sobrescribe carpetas existentes.
+- El código generado sigue sin ejecutarse ni compilarse automáticamente.
