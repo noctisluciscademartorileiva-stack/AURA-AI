@@ -38,6 +38,7 @@ class MainActivity : Activity() {
         buildUi()
         status.text = "AURA lista · " + nativeRuntimeVersion()
         restoreConversation()
+
         autoConnect()
     }
 
