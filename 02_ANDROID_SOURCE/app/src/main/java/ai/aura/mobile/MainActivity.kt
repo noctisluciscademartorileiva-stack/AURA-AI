@@ -22,6 +22,7 @@ class MainActivity : Activity() {
     private external fun nativeLoadModel(path: String): String
     private external fun nativeGenerate(prompt: String): String
     private var nativeModelReady = false
+    private var activeMode = "companion"
     private external fun nativeValidateGguf(header: ByteArray): Boolean
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
@@ -76,6 +77,13 @@ class MainActivity : Activity() {
         val title = label("AURA AI", 27f).apply { typeface = Typeface.DEFAULT_BOLD }
         root.addView(title)
         root.addView(label("AURA única · Companion · Motores locales · GGUF", 14f))
+        root.addView(label("Tres modos de AURA", 14f))
+        val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        modeRow.addView(button("Companion") { activeMode = "companion"; status.text = "Modo Companion: conversación y memoria." }, weightWrap())
+        modeRow.addView(button("Buscador") { activeMode = "search"; status.text = "Buscador: al enviar, se abrirá una búsqueda web en tu navegador." }, weightWrap())
+        modeRow.addView(button("Crear apps") { activeMode = "creator"; status.text = "Creador de apps: describe lo que quieres construir." }, weightWrap())
+        root.addView(modeRow)
+
         status = label("Detectando motores…", 13f)
         root.addView(status)
         endpoint = EditText(this).apply {
@@ -422,6 +430,12 @@ class MainActivity : Activity() {
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty() || !sendButton.isEnabled) return
+        if (activeMode == "search") {
+            input.setText("")
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=" + Uri.encode(prompt)))) ; status.text = "Búsqueda abierta en el navegador." }
+            catch (e: Exception) { status.text = "No se pudo abrir el navegador: ${e.message}" }
+            return
+        }
         input.setText("")
         addMessage("Tú", prompt)
         val base = endpoint.text.toString().trim().trimEnd('/')
@@ -431,7 +445,8 @@ class MainActivity : Activity() {
         io.execute {
             val answer = try {
                 val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
-                val systemText = "Eres AURA AI. Responde en español, usa el historial y los recuerdos útiles.\n" + memoryContext
+                val modeInstruction = if (activeMode == "creator") "Actúa como el modo Creador de Aplicaciones de AURA. Diseña soluciones completas, propone arquitectura, estructura de carpetas y archivos, escribe código ejecutable y da instrucciones de compilación. No afirmes haber creado archivos que no hayas generado." else "Actúa como AURA Companion: conversa de forma útil, cálida y honesta."
+                val systemText = "Eres AURA AI. Responde en español. " + modeInstruction + "\nRecuerdos útiles:\n" + memoryContext
                 val localPrompt = buildString {
                     append("System: ").append(systemText).append("\n")
                     for (i in 0 until history.length()) {
@@ -445,7 +460,8 @@ class MainActivity : Activity() {
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
                 conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
                 val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
-                val systemPrompt = "Eres AURA AI, una única inteligencia compartida entre sus versiones de PC y Android. Mantén la misma identidad, responde en el idioma del usuario y conserva el contexto disponible." + if (memoryContext.isNotBlank()) "\n\nRecuerdos relevantes del usuario (úsalos solo cuando ayuden):\n" + memoryContext else ""
+                val modeInstruction = if (activeMode == "creator") "Eres AURA AI en modo Creador de Aplicaciones. Diseña proyectos completos, estructura archivos y genera código ejecutable sin afirmar que guardaste archivos que no creaste." else "Eres AURA AI Companion. Mantén la misma identidad y responde en el idioma del usuario."
+                val systemPrompt = modeInstruction + if (memoryContext.isNotBlank()) "\n\nRecuerdos relevantes del usuario (úsalos solo cuando ayuden):\n" + memoryContext else ""
                 val requestMessages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt))
                 for (i in 0 until history.length()) requestMessages.put(history.getJSONObject(i))
                 val payload = JSONObject().put("model", selectedModel)
