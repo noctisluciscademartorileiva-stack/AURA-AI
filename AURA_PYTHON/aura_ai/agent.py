@@ -1,0 +1,148 @@
+"""AURA's goal-driven Python agent with a constrained, auditable local toolset.
+
+The model proposes structured actions; this module validates and executes them only
+inside a dedicated workspace. It never runs arbitrary shell commands or grants network
+access to generated code.
+"""
+import json
+import os
+import subprocess
+import sys
+from pathlib import Path
+
+from .providers import chat, ProviderError
+
+DEFAULT_STEPS = 6
+MAX_FILE_BYTES = 1_000_000
+
+
+def workspace_path():
+    root = Path(os.getenv("AURA_AGENT_WORKSPACE") or (Path.home() / ".aura-ai" / "workspace"))
+    root.mkdir(parents=True, exist_ok=True)
+    return root.resolve()
+
+
+def _safe_path(relative):
+    if not isinstance(relative, str) or not relative.strip():
+        raise ValueError("A relative workspace path is required.")
+    candidate = (workspace_path() / relative).resolve()
+    root = workspace_path()
+    if candidate != root and root not in candidate.parents:
+        raise ValueError("Path escapes the AURA workspace.")
+    return candidate
+
+
+def _tool(name, args):
+    if not isinstance(args, dict):
+        raise ValueError("Tool arguments must be an object.")
+    if name == "list_files":
+        base = _safe_path(args.get("path", "."))
+        if not base.exists():
+            return {"path": str(base.relative_to(workspace_path())), "files": []}
+        if not base.is_dir():
+            raise ValueError("The requested path is not a directory.")
+        entries = []
+        for item in sorted(base.iterdir(), key=lambda p: p.name.lower())[:500]:
+            entries.append({"name": item.name, "type": "directory" if item.is_dir() else "file"})
+        return {"path": str(base.relative_to(workspace_path())), "files": entries}
+    if name == "read_file":
+        path = _safe_path(args.get("path"))
+        if not path.is_file():
+            raise ValueError("File not found.")
+        if path.stat().st_size > MAX_FILE_BYTES:
+            raise ValueError("File exceeds the 1 MB read limit.")
+        return {"path": str(path.relative_to(workspace_path())), "content": path.read_text(encoding="utf-8")}
+    if name == "write_file":
+        path = _safe_path(args.get("path"))
+        content = args.get("content")
+        if not isinstance(content, str):
+            raise ValueError("File content must be text.")
+        if len(content.encode("utf-8")) > MAX_FILE_BYTES:
+            raise ValueError("File exceeds the 1 MB write limit.")
+        path.parent.mkdir(parents=True, exist_ok=True)
+        if path.exists():
+            backup = path.with_suffix(path.suffix + ".aura-backup")
+            if not backup.exists():
+                backup.write_bytes(path.read_bytes())
+        temporary = path.with_suffix(path.suffix + ".aura-tmp")
+        temporary.write_text(content, encoding="utf-8")
+        temporary.replace(path)
+        return {"written": str(path.relative_to(workspace_path())), "bytes": len(content.encode("utf-8"))}
+    if name == "run_python_tests":
+        # Fixed command only: no model-supplied shell or executable arguments.
+        result = subprocess.run(
+            [sys.executable, "-m", "unittest", "discover", "-v"],
+            cwd=str(workspace_path()), capture_output=True, text=True,
+            timeout=120, env={"PATH": os.getenv("PATH", ""), "PYTHONIOENCODING": "utf-8"},
+        )
+        return {"exit_code": result.returncode, "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:]}
+    raise ValueError("Unknown tool. Available: list_files, read_file, write_file, run_python_tests.")
+
+
+def _assistant_text(result):
+    try:
+        return result["choices"][0]["message"].get("content", "")
+    except (KeyError, IndexError, TypeError):
+        raise ProviderError("The configured model returned an unsupported chat response.")
+
+
+def _parse_plan(text):
+    value = text.strip()
+    if value.startswith("```"):
+        value = value.split("\n", 1)[-1].rsplit("```", 1)[0].strip()
+    start, end = value.find("{"), value.rfind("}")
+    if start < 0 or end < start:
+        return None
+    try:
+        plan = json.loads(value[start:end + 1])
+    except json.JSONDecodeError:
+        return None
+    return plan if isinstance(plan, dict) else None
+
+
+def run_agent(goal, max_steps=DEFAULT_STEPS):
+    """Run a bounded model/tool loop and return the trace and final response."""
+    goal = str(goal or "").strip()
+    if not goal:
+        raise ValueError("A goal is required.")
+    if len(goal) > 12000:
+        raise ValueError("Goal is too long (maximum 12,000 characters).")
+    steps = max(1, min(int(max_steps), 12))
+    system = (
+        "You are AURA, an autonomous software and research agent. Work toward the user's goal "
+        "iteratively. You may use ONLY these JSON tools: list_files{path}, read_file{path}, "
+        "write_file{path,content}, run_python_tests{}. Return exactly one JSON object: "
+        '{"action":"tool","tool":"...","args":{...},"thought":"brief reason"} to call a tool, '
+        'or {"action":"finish","response":"..."} when done. Use workspace-relative paths. '
+        "Inspect before editing, make incremental changes, and run tests after code changes. "
+        "Never claim an action succeeded unless its tool result confirms it. No shell commands, "
+        "network access, credential access, or paths outside the workspace are available."
+    )
+    messages = [{"role": "system", "content": system}, {"role": "user", "content": goal}]
+    trace = []
+    for index in range(steps):
+        result = chat(messages, max_tokens=2048)
+        raw = _assistant_text(result)
+        plan = _parse_plan(raw)
+        if not plan:
+            return {"status": "needs_model_json", "response": raw, "steps": trace,
+                    "workspace": str(workspace_path())}
+        if plan.get("action") == "finish":
+            return {"status": "completed", "response": str(plan.get("response", "")),
+                    "steps": trace, "workspace": str(workspace_path())}
+        if plan.get("action") != "tool":
+            trace.append({"step": index + 1, "error": "Unsupported action"})
+            messages.append({"role": "assistant", "content": raw})
+            messages.append({"role": "user", "content": "Return a valid tool action or finish JSON object."})
+            continue
+        name, args = plan.get("tool"), plan.get("args", {})
+        try:
+            output = _tool(name, args)
+            entry = {"step": index + 1, "tool": name, "result": output}
+        except Exception as exc:
+            entry = {"step": index + 1, "tool": name, "error": str(exc)}
+        trace.append(entry)
+        messages.append({"role": "assistant", "content": raw})
+        messages.append({"role": "user", "content": "Tool result: " + json.dumps(entry, ensure_ascii=False)})
+    return {"status": "step_limit", "response": "Se alcanzó el máximo de iteraciones de esta ejecución. Puedes pedirme que continúe.",
+            "steps": trace, "workspace": str(workspace_path())}
