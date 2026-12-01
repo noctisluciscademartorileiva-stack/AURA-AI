@@ -136,3 +136,10 @@ Los modos son capacidades de una misma AURA, no inteligencias independientes. El
 ## Aprendizaje continuo y entrenamiento
 
 Consulta [LEARNING_SYSTEM.md](LEARNING_SYSTEM.md) para ver los módulos de aprendizaje, entrenamiento neuronal y LoRA, aprendizaje supervisado/no supervisado y por refuerzo, RAG con grafo de conocimiento, adaptadores multimodales, dependencias opcionales y endpoints de la API.
+
+
+## Acceso sin cuotas internas al motor y modelos
+
+AURA no aplica cuotas por número de mensajes ni por número de sesiones. Si `max_tokens` se omite o se envía como `0`, el núcleo no impone un máximo de salida: para Ollama solicita `num_predict=-1` y para APIs OpenAI-compatible omite el campo `max_tokens`, dejando que el servidor/modelo aplique su propia configuración. Se puede seguir indicando un máximo explícito por solicitud. Un valor positivo en `AURA_MAX_TOKENS` activa voluntariamente un tope local.
+
+El entrenamiento Python ya no recorta por código el número de épocas, pasos de RL, tamaño de lote ni longitud de secuencia solicitados; siguen siendo necesarios valores positivos y la memoria, VRAM, almacenamiento, tiempo, arquitectura y runtime disponible pueden detener o hacer inviable el trabajo. La ejecución del agente conserva límites de seguridad contra ciclos y acciones destructivas. No se eluden cuotas de servicios de pago, autenticación, licencias ni límites de proveedores.
