@@ -34,7 +34,19 @@ async function autoConnect(){ $('autoConnect').disabled=true;$('testConnection')
 $('autoConnect').onclick=autoConnect;$('testConnection').onclick=autoConnect;
 async function setupStatus(){try{const r=await fetch('/api/setup/status');const d=await r.json();if(d.state==='running'){$('setupStatus').textContent=d.message||'Preparando Ollama…';$('setupLog').textContent=d.log||'';}else if(d.state==='completed'){$('setupStatus').textContent='Ollama y el modelo están listos. Conectando…';$('setupLog').textContent=d.log||'';await autoConnect();}else if(d.state==='failed'){$('setupStatus').textContent='La preparación falló: '+(d.message||'Revisa el registro.');$('setupLog').textContent=d.log||'';}else{$('setupStatus').textContent=d.message||'Preparación no iniciada.';$('setupLog').textContent=d.log||'';}}catch(e){$('setupStatus').textContent='No se pudo consultar el estado: '+e.message;}}
 $('installEngine').onclick=async()=>{if(!confirm('AURA descargará e instalará Ollama desde su sitio oficial y después descargará el modelo Qwen2.5 1.5B (aprox. 986 MB). ¿Continuar?'))return;$('installEngine').disabled=true;$('setupStatus').textContent='Iniciando preparación…';try{const r=await fetch('/api/setup/ollama',{method:'POST'});const d=await r.json();if(!r.ok)throw Error(d.error||'No se pudo iniciar');$('setupStatus').textContent=d.message||'Preparación iniciada.';const poll=async()=>{await setupStatus();const s=await fetch('/api/setup/status').then(x=>x.json()).catch(()=>({}));if(s.state==='running')setTimeout(poll,3000);else $('installEngine').disabled=false;};setTimeout(poll,3000);}catch(e){$('setupStatus').textContent=e.message;$('installEngine').disabled=false;}};
-setupStatus();$('engineChoices').onchange=async()=>{const x=candidates.find(x=>String(x[1])===$('engineChoices').value);if(x){const r=await probe(x);if(r)connected(r.engine,r.model);else autoConnect()}};
+setupStatus();
+let engineMonitorTimer=null;
+function monitorEngines(){
+ if(engineMonitorTimer)clearTimeout(engineMonitorTimer);
+ engineMonitorTimer=setTimeout(async()=>{
+  if(activeEngine){
+   const alive=await probe([activeEngine.name,activeEngine.port]);
+   if(!alive){activeEngine=null;$('dot').classList.remove('ok');$('connText').textContent='Reconectando motor…';$('modelStatus').textContent='El motor dejó de responder. Buscando otro motor local…';await autoConnect();}
+  }else{await autoConnect();}
+  monitorEngines();
+ },15000);
+}
+$('engineChoices').onchange=async()=>{const x=candidates.find(x=>String(x[1])===$('engineChoices').value);if(x){const r=await probe(x);if(r)connected(r.engine,r.model);else autoConnect()}};
 const saved=localStorage.getItem('aura.modelName');if(saved)$('modelName').value=saved;const key=sessionStorage.getItem('aura.apiKey');if(key)$('apiKey').value=key;$('saveSettings').onclick=()=>{localStorage.setItem('aura.modelName',$('modelName').value);sessionStorage.setItem('aura.apiKey',$('apiKey').value);$('modelStatus').textContent='Preferencias guardadas; la clave solo dura esta sesión.'};
-showPage('home');renderMemories();autoConnect();
+showPage('home');renderMemories();autoConnect();monitorEngines();
 })();

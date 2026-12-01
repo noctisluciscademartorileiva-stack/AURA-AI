@@ -1,4 +1,4 @@
-# AURA AI 0.5.10 — Windows
+# AURA AI 0.5.11 — Windows
 
 ## Mejoras
 - App Creator genera proyectos estructurados como JSON con archivos completos.
@@ -20,3 +20,7 @@
 - Rechaza rutas duplicadas, nombres reservados de Windows, archivos ejecutables y scripts de instalación.
 - Escribe primero en una carpeta temporal y publica el proyecto al finalizar; no sobrescribe carpetas existentes.
 - El código generado sigue sin ejecutarse ni compilarse automáticamente.
+
+## AURA 0.5.11
+- Supervisa el motor local cada 15 segundos y vuelve a detectar/reconectar si deja de responder.
+- Si no hay motor conectado, reintenta la detección automáticamente.
