@@ -205,35 +205,35 @@ def _tool(name, args):
     if name == "training_capabilities":
         return training_capabilities()
     if name == "register_model":
-        return MODELS.register(args.get("name"), args.get("location"), args.get("kind", "language"), args.get("code_license", "unknown"), args.get("weights_license", "unknown"), args.get("source", "local"))
+        return MODELS.register(args.get("name"), str(_safe_path(args.get("location"))), args.get("kind", "language"), args.get("code_license", "unknown"), args.get("weights_license", "unknown"), args.get("source", "local"))
     if name == "propose_evolution":
         return EVOLUTION.propose(args.get("name"), args.get("description", ""), args.get("files", []), args.get("tests", []))
     if name == "train_mlp_classifier":
-        return train_mlp_classifier(args.get("features"), args.get("labels"), args.get("hidden_sizes", [128,64]), args.get("epochs", 5), args.get("batch_size", 32), args.get("learning_rate", 0.001), args.get("device", "auto"), args.get("output_path"))
+        return train_mlp_classifier(args.get("features"), args.get("labels"), args.get("hidden_sizes", [128,64]), args.get("epochs", 5), args.get("batch_size", 32), args.get("learning_rate", 0.001), args.get("device", "auto"), str(_safe_path(args.get("output_path", "models/aura_mlp_classifier.pt"))))
     if name == "train_reinforcement_agent":
-        return train_reinforcement_agent(args.get("env_id"), args.get("total_timesteps", 10000), args.get("algorithm", "PPO"), args.get("output_dir"))
+        return train_reinforcement_agent(args.get("env_id"), args.get("total_timesteps", 10000), args.get("algorithm", "PPO"), str(_safe_path(args.get("output_dir", "models/rl"))))
     if name == "generate_image":
-        return MULTIMODAL.generate_image(args.get("model"), args.get("prompt"), args.get("output_path"), args.get("local_files_only", True))
+        return MULTIMODAL.generate_image(args.get("model"), args.get("prompt"), str(_safe_path(args.get("output_path"))), args.get("local_files_only", True))
     if name == "generate_video":
-        return MULTIMODAL.generate_video(args.get("model"), args.get("prompt"), args.get("output_path"), args.get("fps", 8), args.get("local_files_only", True))
+        return MULTIMODAL.generate_video(args.get("model"), args.get("prompt"), str(_safe_path(args.get("output_path"))), args.get("fps", 8), args.get("local_files_only", True))
     if name == "research_url":
         return fetch_research_url(args.get("url"), args.get("domain", "general"))
     if name == "ingest_learning_file":
-        return ingest_learning_file(args.get("path"), args.get("domain", "general"))
+        return ingest_learning_file(str(_safe_path(args.get("path"))), args.get("domain", "general"))
     if name == "image_caption":
-        return MULTIMODAL.image_caption(args.get("image_path"), args.get("model"), args.get("local_files_only", True))
+        return MULTIMODAL.image_caption(str(_safe_path(args.get("image_path"))), args.get("model"), args.get("local_files_only", True))
     if name == "transcribe_audio":
-        return MULTIMODAL.transcribe_audio(args.get("audio_path"), args.get("model"), args.get("local_files_only", True))
+        return MULTIMODAL.transcribe_audio(str(_safe_path(args.get("audio_path"))), args.get("model"), args.get("local_files_only", True))
     if name == "text_to_speech":
-        return MULTIMODAL.text_to_speech(args.get("text", ""), args.get("output_path"), args.get("voice"), args.get("rate"))
+        return MULTIMODAL.text_to_speech(args.get("text", ""), str(_safe_path(args.get("output_path"))), args.get("voice"), args.get("rate"))
     if name == "text_to_audio":
-        return MULTIMODAL.text_to_audio(args.get("text", ""), args.get("model"), args.get("output_path"), args.get("local_files_only", True))
+        return MULTIMODAL.text_to_audio(args.get("text", ""), args.get("model"), str(_safe_path(args.get("output_path"))), args.get("local_files_only", True))
     if name == "extract_video_frames":
-        return MULTIMODAL.extract_video_frames(args.get("video_path"), args.get("output_dir"), args.get("every_seconds", 1.0), args.get("max_frames", 300))
+        return MULTIMODAL.extract_video_frames(str(_safe_path(args.get("video_path"))), str(_safe_path(args.get("output_dir"))), args.get("every_seconds", 1.0), args.get("max_frames", 300))
     if name == "save_generated_video":
-        return MULTIMODAL.save_generated_video(args.get("frames", []), args.get("output_path"), args.get("fps", 8))
+        return MULTIMODAL.save_generated_video(args.get("frames", []), str(_safe_path(args.get("output_path"))), args.get("fps", 8))
     if name == "register_multimodal_asset":
-        return MULTIMODAL.register(args.get("path"), args.get("modality"), args.get("description", ""), args.get("license", "unknown"))
+        return MULTIMODAL.register(str(_safe_path(args.get("path"))), args.get("modality"), args.get("description", ""), args.get("license", "unknown"))
     if name == "remember":
         return remember(workspace_path(), args.get("text", ""), args.get("category", "note"))
     if name == "recall_memory":
