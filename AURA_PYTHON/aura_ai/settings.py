@@ -75,6 +75,22 @@ def apply_chat_command(command):
         return None
     current = current_limits()
     changes = []
+    if re.search(r"\\b(modo de búsqueda ilimitado|modo de busqueda ilimitado|búsqueda ilimitada|busqueda ilimitada|busca sin límites|busca sin limites|búsqueda sin límites|busqueda sin limites)\\b", q):
+        values = dict(current)
+        for key in ("AURA_MAX_SEARCH_PAGES", "AURA_MAX_RESULTS_PER_PAGE",
+                    "AURA_MAX_RESPONSE_BYTES", "AURA_MAX_QUERY_CHARS"):
+            values[key] = 0
+        save_limits(values)
+        return ("Activé el Modo de búsqueda ilimitado de AURA: sin topes propios para páginas, "
+                "resultados por página, tamaño de respuesta ni longitud de consulta. "
+                "Se mantienen los límites del buscador externo, la red y el dispositivo.")
+    if re.search(r"\\b(desactiva|apaga|salir del) modo de búsqueda ilimitado\\b", q):
+        values = dict(current)
+        values.update({"AURA_MAX_SEARCH_PAGES": 3, "AURA_MAX_RESULTS_PER_PAGE": 20,
+                       "AURA_MAX_RESPONSE_BYTES": 4 * 1024 * 1024,
+                       "AURA_MAX_QUERY_CHARS": 10000})
+        save_limits(values)
+        return "Desactivé el Modo de búsqueda ilimitado y restauré límites moderados de búsqueda."
     if re.search(r"\b(ahorro|ahorrar|ahorra|bajo consumo|poca memoria|memoria limitada)\b", q):
         values = {
             "AURA_MAX_SEARCH_PAGES": 3,
