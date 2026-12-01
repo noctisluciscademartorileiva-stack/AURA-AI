@@ -7,7 +7,7 @@ on:
       - 'desktop-main.cjs'
       - '03_WINDOWS_DESKTOP/**'
       - 'package.json'
-      - 'tools/**'
+      - 'tools/**'\n      - 'AURA_PYTHON/**'
       - 'tests/**'
       - '.github/workflows/build-windows.yml'
 permissions:
@@ -31,7 +31,7 @@ jobs:
         uses: actions/setup-python@v5
         with:
           python-version: '3.12'
-      - name: Run Python project-audit tests
+      - name: Bundle Python runtime for the desktop app\n        shell: pwsh\n        run: |\n          $pythonHome = python -c "import sys; print(sys.prefix)"\n          New-Item -ItemType Directory -Force build/python | Out-Null\n          Copy-Item -Path "$pythonHome/*" -Destination build/python -Recurse -Force\n          if (!(Test-Path build/python/python.exe)) { throw "Python runtime missing." }\n      - name: Run Python core tests\n        working-directory: AURA_PYTHON\n        run: python -m unittest discover -s tests -v\n      - name: Run Python project-audit tests
         run: python -m unittest discover -s tests -v
       - name: Build installer and portable app
         run: npm run build:win
