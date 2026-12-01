@@ -35,6 +35,9 @@ class MainActivity : Activity() {
     private lateinit var searchPagesField: EditText
     private lateinit var searchPerPageField: EditText
     private lateinit var maxOutputTokensField: EditText
+    private lateinit var adultModeCheck: CheckBox
+    private lateinit var mediaModelInput: EditText
+    private lateinit var mediaPromptInput: EditText
     private lateinit var messages: LinearLayout
     private lateinit var input: EditText
     private var ggufName = "Ningún GGUF seleccionado"
@@ -131,6 +134,29 @@ class MainActivity : Activity() {
         searchPerPageField = numberSetting("Resultados por página", "search_per_page", 20); root.addView(searchPerPageField, matchWrap())
         root.addView(label("Tokens máximos de salida solicitados (el modelo decide su máximo real)", 12f))
         maxOutputTokensField = numberSetting("Tokens de salida (0 = sin tope AURA)", "max_output_tokens", 0); root.addView(maxOutputTokensField, matchWrap())
+        adultModeCheck = CheckBox(this).apply {
+            text = "Modo adulto 18+ (confirmo que tengo 18 años o más)"
+            setTextColor(0xFFF2F3FA.toInt())
+            isChecked = prefs.getBoolean("adult_mode_enabled", false)
+            setOnCheckedChangeListener { _, checked -> prefs.edit().putBoolean("adult_mode_enabled", checked).apply() }
+        }
+        root.addView(adultModeCheck, matchWrap())
+        root.addView(label("Modo adulto: conversación madura y temas de sexualidad/salud sexual, sin contenido sexual gráfico ni eliminación de medidas de seguridad.", 12f))
+        root.addView(label("Generación de imágenes y vídeos (modelo Diffusers)", 14f))
+        mediaModelInput = EditText(this).apply { setSingleLine(); hint = "Ruta local o ID de modelo Diffusers"; setText(prefs.getString("media_model", "")); setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt()) }
+        root.addView(mediaModelInput, matchWrap())
+        mediaModelInput.addTextChangedListener(object: TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) { prefs.edit().putString("media_model", s?.toString() ?: "").apply() }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+        mediaPromptInput = EditText(this).apply { hint = "Describe la imagen o el vídeo que quieres crear…"; setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt()); minLines = 2 }
+        root.addView(mediaPromptInput, matchWrap())
+        val mediaRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        mediaRow.addView(button("Crear imagen") { generateMedia("image") }, weightWrap())
+        mediaRow.addView(button("Crear vídeo") { generateMedia("video") }, weightWrap())
+        root.addView(mediaRow)
+
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("Conectar") { autoConnect() }, weightWrap())
         actions.addView(button("Elegir GGUF") { pickGguf() }, weightWrap())
@@ -691,6 +717,33 @@ class MainActivity : Activity() {
             "\n\nAcciones: " + actions + "\nEspacio de trabajo: " + data.optString("workspace")
     }
 
+    private fun generateMedia(kind: String) {
+        val modelName = mediaModelInput.text.toString().trim()
+        val promptText = mediaPromptInput.text.toString().trim()
+        if (modelName.isBlank() || promptText.isBlank()) { status.text = "Indica el modelo Diffusers y describe lo que quieres crear."; return }
+        status.text = "Generando ${if (kind == "image") "imagen" else "vídeo"} en el núcleo Python…"
+        io.execute {
+            try {
+                configurePythonCore()
+                val route = if (kind == "image") "/v1/images/generations" else "/v1/videos/generations"
+                val conn = (URL("http://127.0.0.1:8765" + route).openConnection() as HttpURLConnection)
+                conn.requestMethod = "POST"; conn.connectTimeout = 10000; conn.readTimeout = 600000
+                conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
+                val payload = JSONObject().put("model", modelName).put("prompt", promptText).put("local_files_only", true)
+                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = conn.responseCode
+                val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+                val result = JSONObject(stream.bufferedReader().use { it.readText() }); conn.disconnect()
+                if (code !in 200..299) throw IllegalStateException(result.optString("error", "La generación falló"))
+                val media = result.optJSONObject("result") ?: JSONObject()
+                val output = media.optString(if (kind == "image") "image_file" else "video_file", "")
+                runOnUiThread { status.text = "Generación completada. Archivo guardado: " + output }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "No se pudo generar: " + e.message }
+            }
+        }
+    }
+
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty() || !sendButton.isEnabled) return
@@ -746,12 +799,14 @@ class MainActivity : Activity() {
                 conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
                 val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
                 val modeInstruction = if (activeMode == "creator") "Eres AURA App Creator. Devuelve ÚNICAMENTE JSON válido, sin Markdown, con esta estructura exacta: {\"name\":\"nombre-corto\",\"description\":\"descripción\",\"files\":[{\"path\":\"README.md\",\"content\":\"contenido completo\"}],\"instructions\":\"cómo instalar y ejecutar\",\"tests\":\"pruebas sugeridas\"}. Genera archivos fuente completos, máximo 25 archivos y 500 KB por archivo, incluye README y configuración necesaria, no incluyas binarios, ejecutables, secretos ni scripts de instalación automática. Usa rutas relativas seguras y nunca afirmes que compilaste o probaste. Requisitos del usuario: " + prompt else "Eres AURA AI Companion. Mantén la misma identidad y responde en el idioma del usuario."
-                val systemPrompt = modeInstruction + if (memoryContext.isNotBlank()) "\n\nRecuerdos relevantes del usuario (úsalos solo cuando ayuden):\n" + memoryContext else ""
+                val adultInstruction = if (adultModeCheck.isChecked) "\nModo adulto 18+: puedes conversar de forma madura sobre relaciones, sexualidad y salud sexual sin detalles sexuales gráficos. No facilites explotación, coerción, abuso ni sexualización de menores. No ignores otras medidas de seguridad." else ""
+                val systemPrompt = modeInstruction + adultInstruction + if (memoryContext.isNotBlank()) "\n\nRecuerdos relevantes del usuario (úsalos solo cuando ayuden):\n" + memoryContext else ""
                 val requestMessages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt))
                 for (i in 0 until history.length()) requestMessages.put(history.getJSONObject(i))
                 val payload = JSONObject().put("model", selectedModel)
                     .put("messages", requestMessages)
                     .put("temperature", 0.7).put("max_tokens", maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 8192)
+                    .put("adult_mode", adultModeCheck.isChecked).put("age_confirmed", adultModeCheck.isChecked)
                     .put("stream", true)
                 conn.setRequestProperty("Accept", "text/event-stream")
                 conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
