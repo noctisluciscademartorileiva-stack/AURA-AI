@@ -52,7 +52,8 @@ class Handler(BaseHTTPRequestHandler):
             data = self._body()
             if self.path in ("/v1/agent/run", "/v1/agent/self-develop"):
                 result = run_agent(data.get("goal", ""), data.get("max_steps", 12),
-                                   self_develop=(self.path == "/v1/agent/self-develop" or bool(data.get("self_develop", False))))
+                                   self_develop=(self.path == "/v1/agent/self-develop" or bool(data.get("self_develop", False))),
+                                   context_memory=data.get("context_memory", []))
                 return self._json(200, result)
             if self.path == "/v1/config":
                 if "command" in data:
