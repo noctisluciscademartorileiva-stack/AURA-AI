@@ -99,18 +99,16 @@ def apply_chat_command(command):
         (r"(?:resultados)(?: por página| por pagina| en cada página| en cada pagina)?", "AURA_MAX_RESULTS_PER_PAGE"),
         (r"(?:tokens|fichas)", "AURA_MAX_TOKENS"),
     ]
+    values = dict(current)
     for pattern, key in mappings:
         if re.search(pattern, q):
             number = _number_before(q, pattern)
-            if number is None and key == "AURA_MAX_TOKENS":
-                number = _number_before(q, r"(?:tokens|fichas)")
             if number is not None:
-                values = dict(current)
                 values[key] = number
-                save_limits(values)
                 label = {"AURA_MAX_SEARCH_PAGES":"páginas de búsqueda", "AURA_MAX_RESULTS_PER_PAGE":"resultados por página", "AURA_MAX_TOKENS":"tokens máximos por respuesta"}[key]
                 changes.append(f"{label}: {number:,}".replace(",", "."))
     if changes:
+        save_limits(values)
         return "Configuración actualizada y guardada: " + "; ".join(changes) + ". Si el buscador o modelo no admite esa cantidad, te informaré del límite externo."
     if re.search(r"\b(límites|limites|configuración actual|configuracion actual|cuánto puedo|cuanto puedo)\b", q):
         return ("Tus límites actuales (0 significa sin tope propio de AURA): " +
