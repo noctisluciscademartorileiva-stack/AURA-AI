@@ -605,7 +605,13 @@ class MainActivity : Activity() {
         io.execute {
             val answer = try {
                 configurePythonCore()
-                val settingsReply = if (prompt.startsWith("AURA ejecuta:", ignoreCase = true)) runAgentCommand(prompt.substringAfter(":").trim()) else applyLimitChatCommand(prompt)
+                val selfDevelopRequest = prompt.contains("desarróllate por ti misma", ignoreCase = true) ||
+                    prompt.contains("desarrollate por ti misma", ignoreCase = true) ||
+                    prompt.contains("desarróllate", ignoreCase = true) ||
+                    prompt.contains("desarrollate", ignoreCase = true)
+                val explicitAgentRequest = prompt.startsWith("AURA ejecuta:", ignoreCase = true) || selfDevelopRequest
+                val agentGoal = if (prompt.startsWith("AURA ejecuta:", ignoreCase = true)) prompt.substringAfter(":").trim() else prompt
+                val settingsReply = if (explicitAgentRequest) runAgentCommand(agentGoal) else applyLimitChatCommand(prompt)
                 if (settingsReply != null) settingsReply else {
                 val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
                 val modeInstruction = if (activeMode == "creator") "Actúa como el modo Creador de Aplicaciones de AURA. Diseña soluciones completas, propone arquitectura, estructura de carpetas y archivos, escribe código ejecutable y da instrucciones de compilación. No afirmes haber creado archivos que no hayas generado." else "Actúa como AURA Companion: conversa de forma útil, cálida y honesta."
