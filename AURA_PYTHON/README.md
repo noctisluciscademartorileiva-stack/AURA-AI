@@ -131,3 +131,8 @@ Los modos son capacidades de una misma AURA, no inteligencias independientes. El
 - Este mecanismo crea y mejora extensiones del espacio de trabajo; no modifica automáticamente el código empaquetado de Windows/Android ni actualiza la aplicación instalada. Para incorporar cambios al núcleo, deben revisarse e integrarse en el repositorio y generar una nueva compilación.
 - Los scripts Python se ejecutan con los permisos del usuario que ejecuta AURA. Las extensiones se ejecutan con los mismos permisos del proceso. No existe aislamiento fuerte: usa únicamente proyectos y paquetes de confianza, no expongas credenciales y conserva copias de seguridad.
 - En Windows y Android también puedes escribir directamente en el chat: «AURA AI, desarróllate por ti misma» o «AURA ejecuta: crea una extensión Python para ...». El cliente envía la solicitud al agente Python.\n\nEjemplo: enviar a /v1/agent/self-develop el objetivo «AURA AI, desarróllate por ti misma: analiza tus extensiones, crea una herramienta Python útil, añade pruebas y verifica que funcione», con max_steps=20.
+
+
+## Aprendizaje continuo y entrenamiento
+
+Consulta [LEARNING_SYSTEM.md](LEARNING_SYSTEM.md) para ver los módulos de aprendizaje, entrenamiento neuronal y LoRA, aprendizaje supervisado/no supervisado y por refuerzo, RAG con grafo de conocimiento, adaptadores multimodales, dependencias opcionales y endpoints de la API.
