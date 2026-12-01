@@ -557,6 +557,22 @@ class MainActivity : Activity() {
         return "Resultados para: ${query}\n\n" + lines.joinToString("\n\n")
     }
 
+    private fun runAgentCommand(goal: String): String {
+        val conn = (URL("http://127.0.0.1:8765/v1/agent/run").openConnection() as HttpURLConnection)
+        conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 300000
+        conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
+        val payload = JSONObject().put("goal", goal).put("max_steps", 6)
+        conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val data = JSONObject(stream.bufferedReader().use { it.readText() }); conn.disconnect()
+        if (code !in 200..299) throw IllegalStateException(data.optString("error", "El agente no pudo ejecutar el objetivo"))
+        val steps = data.optJSONArray("steps") ?: JSONArray()
+        val actions = (0 until steps.length()).mapNotNull { steps.optJSONObject(it)?.optString("tool")?.takeIf { value -> value.isNotBlank() } }.joinToString(", ")
+        return "Agente AURA · " + data.optString("status") + "\n" + data.optString("response") +
+            "\n\nAcciones: " + actions + "\nEspacio de trabajo: " + data.optString("workspace")
+    }
+
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty() || !sendButton.isEnabled) return
@@ -587,7 +603,7 @@ class MainActivity : Activity() {
         io.execute {
             val answer = try {
                 configurePythonCore()
-                val settingsReply = applyLimitChatCommand(prompt)
+                val settingsReply = if (prompt.startsWith("AURA ejecuta:", ignoreCase = true)) runAgentCommand(prompt.substringAfter(":").trim()) else applyLimitChatCommand(prompt)
                 if (settingsReply != null) settingsReply else {
                 val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
                 val modeInstruction = if (activeMode == "creator") "Actúa como el modo Creador de Aplicaciones de AURA. Diseña soluciones completas, propone arquitectura, estructura de carpetas y archivos, escribe código ejecutable y da instrucciones de compilación. No afirmes haber creado archivos que no hayas generado." else "Actúa como AURA Companion: conversa de forma útil, cálida y honesta."
