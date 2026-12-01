@@ -30,7 +30,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("aura_chat", MODE_PRIVATE) }
     private val candidates = listOf(8080, 1234, 11434, 4891, 1337, 5001)
 
-    companion object { private const val PICK_GGUF = 41 }
+    companion object { private const val PICK_GGUF = 41; private const val IMPORT_CONVERSATION = 42; private const val EXPORT_CONVERSATION = 43 }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -70,6 +70,8 @@ class MainActivity : Activity() {
         actions.addView(button("Conectar") { autoConnect() }, weightWrap())
         actions.addView(button("Elegir GGUF") { pickGguf() }, weightWrap())
         actions.addView(button("Borrar chat") { clearConversation() }, weightWrap())
+        actions.addView(button("Importar") { importConversation() }, weightWrap())
+        actions.addView(button("Exportar") { exportConversation() }, weightWrap())
         root.addView(actions)
         root.addView(label(ggufName, 12f))
         val scroll = ScrollView(this)
@@ -166,8 +168,42 @@ class MainActivity : Activity() {
     @Deprecated("Deprecated Android callback retained for broad API compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
-        if (requestCode != PICK_GGUF || resultCode != RESULT_OK) return
+        if (resultCode != RESULT_OK) return
         val uri: Uri = data?.data ?: return
+        if (requestCode == IMPORT_CONVERSATION) {
+            try {
+                val root = contentResolver.openInputStream(uri)?.bufferedReader()?.use { JSONObject(it.readText()) }
+                    ?: throw IllegalArgumentException("No se pudo leer el archivo")
+                require(root.optString("schema") == "aura-conversation-v1") { "Formato de conversación no compatible" }
+                val imported = root.optJSONArray("messages") ?: JSONArray()
+                history.clear(); messages.removeAllViews()
+                for (i in 0 until imported.length()) {
+                    val item = imported.getJSONObject(i)
+                    val role = item.optString("role")
+                    val content = item.optString("content")
+                    if (role in listOf("user", "assistant") && content.isNotBlank()) {
+                        history.put(JSONObject().put("role", role).put("content", content))
+                        val who = if (role == "user") "Tú" else "AURA"
+                        val view = TextView(this).apply { text = "$who: $content"; textSize = 15f; setTextColor(0xFFF2F3FA.toInt()); setPadding(8,8,8,8) }
+                        messages.addView(view)
+                    }
+                }
+                prefs.edit().putString("history", history.toString()).apply()
+                status.text = "Conversación importada: ${history.length()} mensajes"
+            } catch (e: Exception) { status.text = "No se pudo importar: ${e.message}" }
+            return
+        }
+        if (requestCode == EXPORT_CONVERSATION) {
+            try {
+                val root = JSONObject().put("schema", "aura-conversation-v1").put("productId", "aura-ai")
+                    .put("exportedAt", System.currentTimeMillis()).put("messages", history)
+                contentResolver.openOutputStream(uri)?.use { it.write(root.toString(2).toByteArray(Charsets.UTF_8)) }
+                    ?: throw IllegalArgumentException("No se pudo guardar el archivo")
+                status.text = "Conversación exportada en formato AURA compartido."
+            } catch (e: Exception) { status.text = "No se pudo exportar: ${e.message}" }
+            return
+        }
+        if (requestCode != PICK_GGUF) return
         io.execute {
             val valid = try {
                 contentResolver.openInputStream(uri)?.use { stream ->

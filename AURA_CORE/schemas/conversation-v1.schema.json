@@ -1,0 +1,47 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "AURA AI Conversation Export",
+  "type": "object",
+  "required": [
+    "schema",
+    "productId",
+    "exportedAt",
+    "messages"
+  ],
+  "properties": {
+    "schema": {
+      "const": "aura-conversation-v1"
+    },
+    "productId": {
+      "const": "aura-ai"
+    },
+    "exportedAt": {
+      "type": "integer"
+    },
+    "messages": {
+      "type": "array",
+      "maxItems": 500,
+      "items": {
+        "type": "object",
+        "required": [
+          "role",
+          "content"
+        ],
+        "properties": {
+          "role": {
+            "enum": [
+              "user",
+              "assistant"
+            ]
+          },
+          "content": {
+            "type": "string",
+            "maxLength": 100000
+          }
+        },
+        "additionalProperties": false
+      }
+    }
+  },
+  "additionalProperties": false
+}
