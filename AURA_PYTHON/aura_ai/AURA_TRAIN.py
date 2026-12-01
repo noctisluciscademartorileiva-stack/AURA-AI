@@ -76,7 +76,7 @@ def train_mlp_classifier(features, labels, hidden_sizes=(128,64), epochs=5, batc
         raise ValueError("features must be a 2D array and labels a matching 1D class-index array.")
     sizes=[max(4,min(int(v),4096)) for v in list(hidden_sizes)[:8]]
     if not sizes: sizes=[64]
-    classes=int(torch.max(y).item())+1
+    if int(torch.min(y).item()) < 0: raise ValueError("Class labels must be non-negative integers.")\n    classes=int(torch.max(y).item())+1
     if classes < 2: raise ValueError("At least two class labels are required.")
     layers=[]; width=x.shape[1]
     for size in sizes:
