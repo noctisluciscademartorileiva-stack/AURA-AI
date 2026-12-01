@@ -269,14 +269,13 @@ class MainActivity : Activity() {
             } catch (_: Exception) { false }
             runOnUiThread {
                 ggufName = if (valid) "GGUF válido: ${uri.lastPathSegment ?: "modelo seleccionado"}" else "Archivo inválido: no se reconoce la cabecera GGUF"
-                (messages.parent as? View)?.let { }
                 status.text = ggufName
             }
         }
     }
 
     private fun syncConversation(showResult: Boolean = false) {
-        val base = syncAddress.text.toString().trim().trimEnd("/")
+        val base = syncAddress.text.toString().trim().trimEnd('/')
         val code = syncCode.text.toString().trim()
         if (base.isBlank() || code.isBlank()) { if (showResult) status.text = "Completa una sola vez la dirección y el código de AURA en Windows. Después se sincronizará automáticamente."; return }
         prefs.edit().putString("sync_address", base).putString("sync_code", code).apply()
