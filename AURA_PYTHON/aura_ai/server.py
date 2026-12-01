@@ -122,7 +122,8 @@ class Handler(BaseHTTPRequestHandler):
                 messages = data.get("messages")
                 if not isinstance(messages, list) or not messages:
                     return self._json(400, {"error": "messages must be a non-empty array"})
-                requested_tokens = data.get("max_tokens")\n                max_tokens = max(1, int(requested_tokens)) if requested_tokens not in (None, 0, "0", "") else None
+                requested_tokens = data.get("max_tokens")
+                max_tokens = max(1, int(requested_tokens)) if requested_tokens not in (None, 0, "0", "") else None
                 cap = _limit("AURA_MAX_TOKENS")
                 if cap:
                     max_tokens = min(max_tokens, cap)
