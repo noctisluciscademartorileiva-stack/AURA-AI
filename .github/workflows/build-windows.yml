@@ -55,7 +55,7 @@ jobs:
       - name: Upload Windows executables
         uses: actions/upload-artifact@v4
         with:
-          name: AURA-AI-Windows-0.5.12
+          name: AURA-AI-Windows-0.5.13
           path: dist-pc/*.exe
           if-no-files-found: error
           retention-days: 14
