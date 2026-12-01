@@ -1,0 +1,112 @@
+"""Conversational, persistent resource-limit settings for AURA."""
+import json
+import os
+import re
+from pathlib import Path
+
+LIMIT_KEYS = (
+    "AURA_MAX_SEARCH_PAGES",
+    "AURA_MAX_RESULTS_PER_PAGE",
+    "AURA_MAX_RESPONSE_BYTES",
+    "AURA_MAX_HTTP_BODY_BYTES",
+    "AURA_MAX_TOKENS",
+    "AURA_MAX_QUERY_CHARS",
+)
+
+def _config_path():
+    root = Path(os.getenv("AURA_CONFIG_DIR") or (Path.home() / ".aura-ai"))
+    root.mkdir(parents=True, exist_ok=True)
+    return root / "limits.json"
+
+def load_limits():
+    try:
+        data = json.loads(_config_path().read_text(encoding="utf-8"))
+        if isinstance(data, dict):
+            for key in LIMIT_KEYS:
+                value = data.get(key)
+                if isinstance(value, int) and value > 0:
+                    os.environ[key] = str(value)
+                else:
+                    os.environ.pop(key, None)
+    except (OSError, ValueError, TypeError):
+        pass
+
+def current_limits():
+    result = {}
+    for key in LIMIT_KEYS:
+        try:
+            result[key] = max(0, int(os.getenv(key, "0")))
+        except ValueError:
+            result[key] = 0
+    return result
+
+def save_limits(values):
+    clean = {}
+    for key in LIMIT_KEYS:
+        try:
+            value = max(0, int(values.get(key, 0)))
+        except (TypeError, ValueError):
+            value = 0
+        clean[key] = value
+        if value:
+            os.environ[key] = str(value)
+        else:
+            os.environ.pop(key, None)
+    path = _config_path()
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps(clean, indent=2), encoding="utf-8")
+    temporary.replace(path)
+    return clean
+
+def _number(text):
+    match = re.search(r"\d+", text)
+    return int(match.group()) if match else None
+
+def apply_chat_command(command):
+    """Apply only explicit resource-setting intents. Return None for ordinary chat."""
+    q = str(command or "").strip().lower()
+    if not q:
+        return None
+    current = current_limits()
+    changes = []
+    if re.search(r"\b(ahorro|ahorrar|ahorra|bajo consumo|poca memoria|memoria limitada)\b", q):
+        values = {
+            "AURA_MAX_SEARCH_PAGES": 3,
+            "AURA_MAX_RESULTS_PER_PAGE": 20,
+            "AURA_MAX_RESPONSE_BYTES": 4 * 1024 * 1024,
+            "AURA_MAX_HTTP_BODY_BYTES": 4 * 1024 * 1024,
+            "AURA_MAX_TOKENS": 2048,
+            "AURA_MAX_QUERY_CHARS": 10000,
+        }
+        save_limits(values)
+        return ("Activé el modo ahorro de recursos. Límites locales: 3 páginas, 20 resultados por página, "
+                "2.048 tokens por respuesta, y 4 MB para cada cuerpo/respuesta HTTP. "
+                "Puedes cambiarlos cuando quieras escribiéndome.")
+    if re.search(r"\b(restaura|restablece|vuelve a|configuración)\b", q) and re.search(r"\b(predeterminad|por defecto|original|inicial)\b", q):
+        save_limits({})
+        return "Restablecí los límites propios de AURA a sin tope. Siguen aplicándose los límites reales del buscador, el modelo y el dispositivo."
+    if re.search(r"\b(sin límites|sin limites|quita los límites|quita los limites|elimina los límites|elimina los limites|sin tope|ilimitad[oa]s?)\b", q):
+        save_limits({})
+        return "Quité los topes configurables propios de AURA. Los servicios externos y el hardware todavía pueden imponer límites."
+    mappings = [
+        (r"(?:páginas|paginas)", "AURA_MAX_SEARCH_PAGES"),
+        (r"(?:resultados)(?: por página| por pagina| en cada página| en cada pagina)?", "AURA_MAX_RESULTS_PER_PAGE"),
+        (r"(?:tokens|fichas)", "AURA_MAX_TOKENS"),
+    ]
+    for pattern, key in mappings:
+        if re.search(pattern, q):
+            number = _number(q)
+            if number is not None:
+                values = dict(current)
+                values[key] = number
+                save_limits(values)
+                label = {"AURA_MAX_SEARCH_PAGES":"páginas de búsqueda", "AURA_MAX_RESULTS_PER_PAGE":"resultados por página", "AURA_MAX_TOKENS":"tokens máximos por respuesta"}[key]
+                changes.append(f"{label}: {number:,}".replace(",", "."))
+    if changes:
+        return "Configuración actualizada y guardada: " + "; ".join(changes) + ". Si el buscador o modelo no admite esa cantidad, te informaré del límite externo."
+    if re.search(r"\b(límites|limites|configuración actual|configuracion actual|cuánto puedo|cuanto puedo)\b", q):
+        return ("Tus límites actuales (0 significa sin tope propio de AURA): " +
+                ", ".join(f"{k.replace('AURA_MAX_', '').lower()}={v}" for k, v in current.items()))
+    return None
+
+load_limits()
