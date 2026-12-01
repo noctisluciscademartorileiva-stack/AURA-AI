@@ -11,6 +11,7 @@ from pathlib import Path
 
 from .providers import chat, ProviderError
 from .agent_memory import remember, recall
+from .identity import AURA_IDENTITY_PROMPT
 
 DEFAULT_STEPS = 6
 MAX_FILE_BYTES = 1_000_000
@@ -253,7 +254,7 @@ def run_agent(goal, max_steps=DEFAULT_STEPS, self_develop=False, context_memory=
         raise ValueError("Goal is too long (maximum 12,000 characters).")
     steps = max(1, min(int(max_steps), 30))
     system = (
-        "You are AURA, an autonomous software and research agent. Work toward the user's goal "
+        AURA_IDENTITY_PROMPT + " You are also the autonomous software and research agent. Work toward the user's goal "
         "iteratively. You may use ONLY these JSON tools: list_files{path}, read_file{path}, "
         "write_file{path,content}, create_extension{name,code}, run_extension{name,function,args}, list_extensions{}, build_app{target}, run_python{code,timeout}, install_package{package}, remember{text,category}, recall_memory{query,limit}, run_python_tests{}. Return exactly one JSON object: "
         '{"action":"tool","tool":"...","args":{...},"thought":"brief reason"} to call a tool, '
