@@ -93,3 +93,13 @@ El repositorio mantiene MIT, tal como se había confirmado anteriormente. MIT pe
 
 
 Desde el chat de Windows o Android puedes invocarlo escribiendo `AURA ejecuta: <objetivo>`. Por ejemplo: `AURA ejecuta: revisa mi proyecto, encuentra errores y crea un informe`. El comando delega el objetivo al agente Python local y muestra las acciones ejecutadas. No se ejecuta en mensajes normales; requiere el prefijo explícito.
+
+
+## Respuestas en tiempo real y autodesarrollo
+
+- El endpoint POST /v1/chat/completions acepta stream=true y devuelve fragmentos progresivos mediante Server-Sent Events para proveedores Ollama y OpenAI compatibles que admitan streaming.
+- El endpoint POST /v1/agent/self-develop activa explícitamente el modo de autodesarrollo del agente Python. También se puede usar /v1/agent/run con self_develop=true.
+- En ese modo, AURA revisa su espacio de trabajo, crea capacidades Python reutilizables en extensions/, puede instalar paquetes, escribir pruebas, ejecutarlas y corregir errores dentro del espacio de trabajo. Se permiten hasta 30 pasos por ejecución.
+- Este mecanismo crea y mejora extensiones del espacio de trabajo; no modifica automáticamente el código empaquetado de Windows/Android ni actualiza la aplicación instalada. Para incorporar cambios al núcleo, deben revisarse e integrarse en el repositorio y generar una nueva compilación.
+- Los scripts Python se ejecutan con los permisos del usuario que ejecuta AURA. No existe aislamiento fuerte: usa únicamente proyectos y paquetes de confianza, no expongas credenciales y conserva copias de seguridad.
+- Ejemplo: enviar a /v1/agent/self-develop el objetivo «AURA AI, desarróllate por ti misma: analiza tus extensiones, crea una herramienta Python útil, añade pruebas y verifica que funcione», con max_steps=20.
