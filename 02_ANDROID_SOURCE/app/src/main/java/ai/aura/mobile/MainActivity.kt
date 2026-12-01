@@ -783,7 +783,8 @@ class MainActivity : Activity() {
                 if (settingsReply != null) settingsReply else {
                 val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
                 val modeInstruction = if (requestedMode == "creator") "Eres AURA App Creator. Devuelve ÚNICAMENTE JSON válido, sin Markdown, con esta estructura exacta: {\"name\":\"nombre-corto\",\"description\":\"descripción\",\"files\":[{\"path\":\"README.md\",\"content\":\"contenido completo\"}],\"instructions\":\"cómo instalar y ejecutar\",\"tests\":\"pruebas sugeridas\"}. Genera archivos fuente completos, máximo 25 archivos y 500 KB por archivo, incluye README.md, configuración necesaria y scripts de ejecución/prueba, no incluyas binarios, ejecutables, secretos ni scripts de instalación automática. Usa rutas relativas seguras y nunca afirmes que compilaste o probaste. Requisitos del usuario: " + prompt else "Actúa como AURA Companion: conversa de forma útil, cálida y honesta."
-                val systemText = "Eres AURA AI. Responde en español. " + modeInstruction + "\nRecuerdos útiles:\n" + memoryContext
+                val adultInstructionNative = if (adultModeCheck.isChecked) "\nModo adulto 18+: conversación madura sobre relaciones, sexualidad y salud sexual, sin detalles sexuales gráficos. No facilites explotación, coerción, abuso ni sexualización de menores." else ""
+                val systemText = "Eres AURA AI. Responde en español. " + modeInstruction + adultInstructionNative + "\nRecuerdos útiles:\n" + memoryContext
                 val localPrompt = buildString {
                     append("System: ").append(systemText).append("\n")
                     for (i in 0 until history.length()) {
