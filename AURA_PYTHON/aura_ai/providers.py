@@ -16,7 +16,7 @@ def _post_json(url, payload, timeout=180, headers=None):
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         raise ProviderError(f"Model provider request failed: {exc}") from exc
 
-def stream_chat(messages, model="auto", temperature=0.7, max_tokens=1024):
+def stream_chat(messages, model="auto", temperature=0.7, max_tokens=None):
     """Yield generated text fragments from Ollama or OpenAI-compatible streaming APIs."""
     import urllib.request
     import urllib.error
@@ -25,11 +25,11 @@ def stream_chat(messages, model="auto", temperature=0.7, max_tokens=1024):
     openai_url = os.getenv("AURA_OPENAI_BASE_URL", "").rstrip("/")
     openai_model = os.getenv("AURA_OPENAI_MODEL", "")
     if ollama_url and ollama_model:
-        payload = {"model": ollama_model, "messages": messages, "stream": True, "options": {"temperature": temperature, "num_predict": max_tokens}}
+        payload = {"model": ollama_model, "messages": messages, "stream": True, "options": {"temperature": temperature, "num_predict": -1 if max_tokens is None else int(max_tokens)}}
         url = ollama_url + "/api/chat"
         headers = {"Content-Type": "application/json"}
     elif openai_url and openai_model:
-        payload = {"model": openai_model if model == "auto" else model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens, "stream": True}
+        payload = {"model": openai_model if model == "auto" else model, "messages": messages, "temperature": temperature, "stream": True}\n        if max_tokens is not None:\n            payload["max_tokens"] = int(max_tokens)
         url = openai_url + "/chat/completions"
         headers = {"Content-Type": "application/json"}
         if os.getenv("AURA_OPENAI_API_KEY"):
@@ -60,7 +60,7 @@ def stream_chat(messages, model="auto", temperature=0.7, max_tokens=1024):
         raise ProviderError(f"Streaming model request failed: {exc}") from exc
 
 
-def chat(messages, model="auto", temperature=0.7, max_tokens=1024):
+def chat(messages, model="auto", temperature=0.7, max_tokens=None):
     ollama_url = os.getenv("AURA_OLLAMA_URL", "").rstrip("/")
     ollama_model = os.getenv("AURA_OLLAMA_MODEL", "")
     openai_url = os.getenv("AURA_OPENAI_BASE_URL", "").rstrip("/")
@@ -69,7 +69,7 @@ def chat(messages, model="auto", temperature=0.7, max_tokens=1024):
         prompt = "\n".join(f"{m.get('role','user')}: {m.get('content','')}" for m in messages)
         result = _post_json(ollama_url + "/api/chat", {
             "model": ollama_model, "messages": messages, "stream": False,
-            "options": {"temperature": temperature, "num_predict": max_tokens}
+            "options": {"temperature": temperature, "num_predict": -1 if max_tokens is None else int(max_tokens)}
         })
         text = result.get("message", {}).get("content", "")
         return {"id": "aura-local", "object": "chat.completion", "model": ollama_model,
