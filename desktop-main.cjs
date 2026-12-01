@@ -79,7 +79,7 @@ function auditProject(req,res){(async()=>{try{
   ['Clave privada',/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/]
  ];
  for(let i=0;i<x.files.length;i++){const f=x.files[i];if(!f||typeof f.path!=='string'||typeof f.content!=='string'){issues.push('Archivo '+i+': formato inválido');continue}
-  const rel=f.path.replace(/\/g,'/'),parts=rel.split('/'),key=rel.toLowerCase();
+  const rel=f.path.replace(/\\/g,'/'),parts=rel.split('/'),key=rel.toLowerCase();
   if(!rel||rel.startsWith('/')||/^[A-Za-z]:/.test(rel)||parts.some(s=>!s||s==='.'||s==='..'||/[<>:"|?*]/.test(s)||/[\u0000-\u001f]/.test(s)||/[. ]$/.test(s)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(s)))issues.push(rel+': ruta no permitida');
   if(/\.(exe|dll|msi|bat|cmd|ps1|com|scr|lnk)$/i.test(rel))issues.push(rel+': tipo ejecutable o instalador bloqueado');
   if(seen.has(key))issues.push(rel+': ruta duplicada');seen.add(key);
@@ -98,7 +98,7 @@ function runDockerBuild(project){
    for(const f of project.files){
     const rel=f.path.replace(/\\/g,'/'),parts=rel.split('/');
     if(!rel||rel.startsWith('/')||/^[A-Za-z]:/.test(rel)||parts.some(s=>!s||s==='.'||s==='..'||/[<>:"|?*]/.test(s)||/[\u0000-\u001f]/.test(s)||/[. ]$/.test(s)))throw Error('Ruta no permitida: '+rel);
-    if(/\\.(exe|dll|msi|bat|cmd|ps1|com|scr|lnk)$/i.test(rel))throw Error('Archivo ejecutable no permitido: '+rel);
+    if(/\.(exe|dll|msi|bat|cmd|ps1|com|scr|lnk)$/i.test(rel))throw Error('Archivo ejecutable no permitido: '+rel);
     const bytes=Buffer.byteLength(f.content,'utf8');if(bytes>500000)throw Error('Archivo supera 500 KB: '+rel);
     total+=bytes;if(total>8000000)throw Error('Proyecto supera 8 MB');
     const out=path.resolve(workspace,rel);if(!out.startsWith(workspace+path.sep))throw Error('Ruta fuera del proyecto');
