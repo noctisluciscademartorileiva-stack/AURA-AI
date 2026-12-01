@@ -42,6 +42,18 @@ class CoreTests(unittest.TestCase):
             self.assertEqual(limits["AURA_MAX_RESULTS_PER_PAGE"], 100)
             self.assertEqual(limits["AURA_MAX_TOKENS"], 16000)
 
+    def test_chat_can_enable_unlimited_search_without_changing_token_limit(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            set_config_dir(directory)
+            apply_chat_command("AURA activa el modo ahorro de memoria")
+            answer = apply_chat_command("AURA activa el modo de búsqueda ilimitado")
+            self.assertIn("Activé el Modo de búsqueda ilimitado", answer)
+            limits = current_limits()
+            for key in ("AURA_MAX_SEARCH_PAGES", "AURA_MAX_RESULTS_PER_PAGE",
+                        "AURA_MAX_RESPONSE_BYTES", "AURA_MAX_QUERY_CHARS"):
+                self.assertEqual(limits[key], 0)
+            self.assertEqual(limits["AURA_MAX_TOKENS"], 2048)
+
     def test_chat_can_enable_memory_saver_and_remove_caps(self):
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
             set_config_dir(directory)
