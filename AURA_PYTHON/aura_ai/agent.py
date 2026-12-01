@@ -73,6 +73,36 @@ def _tool(name, args):
         return remember(workspace_path(), args.get("text", ""), args.get("category", "note"))
     if name == "recall_memory":
         return {"memories": recall(workspace_path(), args.get("query", ""), args.get("limit", 10))}
+    if name == "run_python":
+        code = args.get("code")
+        if not isinstance(code, str) or not code.strip():
+            raise ValueError("Python code is required.")
+        if len(code.encode("utf-8")) > 100000:
+            raise ValueError("Python script exceeds 100 KB.")
+        script = workspace_path() / ".aura_run_task.py"
+        script.write_text(code, encoding="utf-8")
+        try:
+            result = subprocess.run(
+                [sys.executable, "-I", str(script)],
+                cwd=str(workspace_path()), capture_output=True, text=True,
+                timeout=max(1, min(int(args.get("timeout", 30)), 120)),
+                env={"PATH": os.getenv("PATH", ""), "PYTHONIOENCODING": "utf-8"},
+            )
+            return {"exit_code": result.returncode, "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:]}
+        except subprocess.TimeoutExpired:
+            return {"exit_code": None, "error": "Python execution timed out."}
+        finally:
+            script.unlink(missing_ok=True)
+    if name == "install_package":
+        package = args.get("package")
+        if not isinstance(package, str) or not package.strip() or len(package) > 200:
+            raise ValueError("A valid package specifier is required.")
+        result = subprocess.run(
+            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", package],
+            cwd=str(workspace_path()), capture_output=True, text=True, timeout=180,
+            env={"PATH": os.getenv("PATH", ""), "PYTHONIOENCODING": "utf-8"},
+        )
+        return {"exit_code": result.returncode, "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:]}
     if name == "run_python_tests":
         # Fixed command only: no model-supplied shell or executable arguments.
         result = subprocess.run(
@@ -81,7 +111,7 @@ def _tool(name, args):
             timeout=120, env={"PATH": os.getenv("PATH", ""), "PYTHONIOENCODING": "utf-8"},
         )
         return {"exit_code": result.returncode, "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:]}
-    raise ValueError("Unknown tool. Available: list_files, read_file, write_file, remember, recall_memory, run_python_tests.")
+    raise ValueError("Unknown tool. Available: list_files, read_file, write_file, run_python, install_package, remember, recall_memory, run_python_tests.")
 
 
 def _assistant_text(result):
@@ -116,10 +146,10 @@ def run_agent(goal, max_steps=DEFAULT_STEPS):
     system = (
         "You are AURA, an autonomous software and research agent. Work toward the user's goal "
         "iteratively. You may use ONLY these JSON tools: list_files{path}, read_file{path}, "
-        "write_file{path,content}, remember{text,category}, recall_memory{query,limit}, run_python_tests{}. Return exactly one JSON object: "
+        "write_file{path,content}, run_python{code,timeout}, install_package{package}, remember{text,category}, recall_memory{query,limit}, run_python_tests{}. Return exactly one JSON object: "
         '{"action":"tool","tool":"...","args":{...},"thought":"brief reason"} to call a tool, '
         'or {"action":"finish","response":"..."} when done. Use workspace-relative paths. '
-        "Inspect before editing, make incremental changes, and run tests after code changes. "
+        "Inspect before editing, make incremental changes, and run tests after code changes. You may execute Python scripts in the workspace and install Python packages with pip when needed. "
         "Never claim an action succeeded unless its tool result confirms it. No shell commands, "
         "network access, credential access, or paths outside the workspace are available."
     )
