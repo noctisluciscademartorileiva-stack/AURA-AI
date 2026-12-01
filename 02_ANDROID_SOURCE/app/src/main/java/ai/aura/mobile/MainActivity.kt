@@ -523,7 +523,17 @@ class MainActivity : Activity() {
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
         val data = JSONObject(stream.bufferedReader().use { it.readText() }); conn.disconnect()
         if (code !in 200..299) throw IllegalStateException(data.optString("error", "No se pudo cambiar la configuración"))
-        return if (data.optBoolean("matched", false)) data.optString("message") else null
+        if (!data.optBoolean("matched", false)) return null
+        val limits = data.optJSONObject("limits") ?: JSONObject()
+        val pages = limits.optInt("AURA_MAX_SEARCH_PAGES", 0)
+        val perPage = limits.optInt("AURA_MAX_RESULTS_PER_PAGE", 0)
+        val tokens = limits.optInt("AURA_MAX_TOKENS", 0)
+        runOnUiThread {
+            if (pages > 0) searchPagesField.setText(pages.toString())
+            if (perPage > 0) searchPerPageField.setText(perPage.toString())
+            if (tokens > 0) maxOutputTokensField.setText(tokens.toString())
+        }
+        return data.optString("message")
     }
 
     private fun searchWithPython(query: String): String {
