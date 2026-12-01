@@ -1,14 +1,22 @@
 # AURA AI MASTER 0.5.7
 
-Código fuente del proyecto AURA AI. La versión de escritorio Windows se compila mediante GitHub Actions.
+Repositorio del proyecto AURA AI. La fuente corregida se ha preparado como archivo ZIP descargable, pero la importación completa de sus archivos al repositorio todavía está pendiente.
 
-## Fuente completa
-El archivo `AURA_AI_MASTER_0.5.7_SOURCE.zip` contiene el proyecto completo editable, incluyendo fuentes Windows y Android, scripts, pruebas y workflow.
+## Fuente corregida
+El ZIP de esta entrega contiene el proyecto editable Windows y Android, scripts, pruebas y workflow:
+`AURA_AI_MASTER_0.5.7_SOURCE.zip`
 
-## Compilación Windows
-Consulta `BUILD_IN_GITHUB_ACTIONS_ES.md` dentro del ZIP. La compilación debe ejecutarse en GitHub Actions; todavía no hay un EXE verificado.
+## Cambios de esta revisión
+- Sincronizada la versión `package.json` con `VERSION`: ambas indican 0.5.7.
+- Actualizadas las referencias de versión en el README, el instalador Windows, el script de compilación y la guía de Windows.
+- Corregida la prueba de empaquetado para validar 0.5.7 en vez de 0.5.6.
+- Actualizado el estado de desarrollo y el changelog 0.5.7.
 
-## Estado
-- Versión sincronizada: `VERSION` y `package.json` indican 0.5.7.
-- Las comprobaciones de sintaxis JavaScript y las pruebas estáticas ejecutadas localmente pasan, salvo la prueba GGUF que excedió el tiempo disponible en este entorno.
-- No se afirma que el instalador Windows ni el APK Android estén compilados.
+## Comprobaciones realizadas
+- `npm run check:desktop`: correcto.
+- Prueba de empaquetado de escritorio: 8/8 comprobaciones.
+- Las pruebas shell de enrutamiento, Creator, preflight, política, workspace, GGUF, integración nativa y extracción de búsqueda mostraron resultados correctos.
+- No se ha ejecutado una compilación real de Windows ni una compilación Android; no hay EXE ni APK verificados en esta entrega.
+
+## Próximo paso
+Importar la totalidad de los archivos fuente al repositorio y ejecutar GitHub Actions para generar y verificar el instalador NSIS y el EXE portable.
