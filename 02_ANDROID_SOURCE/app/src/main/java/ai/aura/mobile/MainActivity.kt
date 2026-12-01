@@ -566,7 +566,10 @@ class MainActivity : Activity() {
             sendButton.isEnabled = false
             status.text = "Buscando en la web…"
             io.execute {
-                val result = try { searchWithPython(prompt) } catch (e: Exception) { "La búsqueda falló: ${e.message}" }
+                val result = try {
+                    configurePythonCore()
+                    applyLimitChatCommand(prompt) ?: searchWithPython(prompt)
+                } catch (e: Exception) { "La búsqueda falló: ${e.message}" }
                 runOnUiThread {
                     addMessage("AURA", result)
                     status.text = "Búsqueda terminada"
