@@ -121,3 +121,66 @@ def train_reinforcement_agent(env_id, total_timesteps=10000, algorithm="PPO", ou
         return {"algorithm":key,"environment":str(env_id),"timesteps":steps,"model_path":target}
     finally:
         env.close()
+
+
+def train_transformer_lora_from_files(model_path, dataset_path, output_dir, tokenizer_path=None, epochs=1, batch_size=1, learning_rate=2e-5, rank=8, alpha=16, max_length=2048):
+    """Load local model + JSONL dataset and run supervised LoRA fine-tuning."""
+    try:
+        from transformers import AutoModelForCausalLM, AutoTokenizer
+        from datasets import load_dataset
+    except ImportError as exc:
+        raise RuntimeError("Install the training extras (transformers, datasets, torch and peft).") from exc
+    from pathlib import Path
+    model_dir=Path(model_path).expanduser().resolve()
+    data_file=Path(dataset_path).expanduser().resolve()
+    if not model_dir.exists() or not data_file.is_file():
+        raise FileNotFoundError("Model directory and JSONL dataset file must exist locally.")
+    tokenizer=AutoTokenizer.from_pretrained(str(tokenizer_path or model_dir),local_files_only=True,trust_remote_code=False)
+    model=AutoModelForCausalLM.from_pretrained(str(model_dir),local_files_only=True,trust_remote_code=False)
+    dataset=load_dataset("json",data_files=str(data_file),split="train")
+    def encode_record(record):
+        if isinstance(record.get("messages"),list):
+            messages=record["messages"]
+            if getattr(tokenizer,"chat_template",None):
+                text=tokenizer.apply_chat_template(messages,tokenize=False,add_generation_prompt=False)
+            else:
+                text="\n".join(str(m.get("role","user"))+": "+str(m.get("content","")) for m in messages if isinstance(m,dict))
+        elif "prompt" in record and "completion" in record:
+            text=str(record["prompt"])+str(record["completion"])
+        else:
+            text=str(record.get("text",""))
+        encoded=tokenizer(text,truncation=True,max_length=max(128,min(int(max_length),8192)))
+        encoded["labels"]=list(encoded["input_ids"])
+        return encoded
+    tokenized=dataset.map(encode_record,remove_columns=dataset.column_names)
+    return train_transformer_lora(model,tokenizer,tokenized,output_dir,epochs,batch_size,learning_rate,rank,alpha)
+
+def fit_sklearn_builtin(estimator_name, features, labels=None, output_path=None):
+    """Select from a small allowlist of sklearn estimators and save the fitted artifact."""
+    try:
+        from sklearn.linear_model import LogisticRegression
+        from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, IsolationForest
+        from sklearn.cluster import KMeans
+        from sklearn.decomposition import PCA
+        import joblib
+    except ImportError as exc:
+        raise RuntimeError("Install scikit-learn in the training extras.") from exc
+    choices={
+        "logistic_regression":(LogisticRegression(max_iter=1000),"supervised"),
+        "random_forest_classifier":(RandomForestClassifier(n_estimators=200,random_state=42),"supervised"),
+        "random_forest_regressor":(RandomForestRegressor(n_estimators=200,random_state=42),"supervised"),
+        "kmeans":(KMeans(n_clusters=8,n_init="auto",random_state=42),"unsupervised"),
+        "isolation_forest":(IsolationForest(random_state=42),"unsupervised"),
+        "pca":(PCA(n_components=2),"unsupervised")
+    }
+    key=str(estimator_name).lower()
+    if key not in choices: raise ValueError("Unsupported estimator. Choose an allowlisted sklearn estimator.")
+    estimator,mode=choices[key]
+    if mode=="supervised":
+        if labels is None: raise ValueError("This estimator requires labels.")
+        estimator.fit(features,labels)
+    else:
+        estimator.fit(features)
+    target=Path(output_path or (data_root()/"sklearn"/(key+".joblib"))).expanduser().resolve()
+    target.parent.mkdir(parents=True,exist_ok=True); joblib.dump(estimator,target)
+    return {"estimator":key,"mode":mode,"model_path":str(target)}
