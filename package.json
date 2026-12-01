@@ -1,0 +1,39 @@
+{
+  "name": "aura-ai-desktop",
+  "version": "0.5.7",
+  "description": "AURA AI Windows desktop application; editable source included.",
+  "main": "desktop-main.cjs",
+  "author": "AURA AI Project",
+  "license": "UNLICENSED",
+  "private": true,
+  "scripts": {
+    "start:pc": "electron .",
+    "build:win": "electron-builder --win nsis portable",
+    "check:desktop": "node --check desktop-main.cjs && node --check 03_WINDOWS_DESKTOP/app.js"
+  },
+  "devDependencies": {
+    "electron": "35.0.0",
+    "electron-builder": "26.0.12"
+  },
+  "build": {
+    "appId": "com.auraai.desktop",
+    "productName": "AURA AI",
+    "asar": true,
+    "directories": { "output": "dist-pc" },
+    "files": ["desktop-main.cjs", "package.json", "03_WINDOWS_DESKTOP/**/*"],
+    "win": {
+      "target": ["nsis", "portable"],
+      "artifactName": "AURA-AI-${version}-${target}.${ext}",
+      "publisherName": "AURA AI Project"
+    },
+    "nsis": {
+      "oneClick": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "AURA AI"
+    },
+    "portable": { "artifactName": "AURA-AI-${version}-Portable.${ext}" }
+  },
+  "engines": { "node": ">=20.0.0", "npm": ">=10.0.0" }
+}
