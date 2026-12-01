@@ -17,7 +17,7 @@ training = ["torch>=2.2", "transformers>=4.40", "datasets>=2.18", "peft>=0.10", 
 image = ["Pillow>=10", "transformers>=4.40", "torch>=2.2"]
 audio = ["soundfile>=0.12", "librosa>=0.10", "pyttsx3>=2.90", "transformers>=4.40", "torch>=2.2"]
 video = ["opencv-python-headless>=4.9", "imageio>=2.34", "imageio-ffmpeg>=0.4", "diffusers>=0.27", "torch>=2.2"]
-rl = ["gymnasium>=0.29", "stable-baselines3>=2.2"]
+documents = ["pypdf>=4.2", "python-docx>=1.1"]\nrl = ["gymnasium>=0.29", "stable-baselines3>=2.2", "pypdf>=4.2", "python-docx>=1.1"]
 all = ["torch>=2.2", "transformers>=4.40", "datasets>=2.18", "peft>=0.10", "accelerate>=0.29", "scikit-learn>=1.4", "sentence-transformers>=2.6", "Pillow>=10", "soundfile>=0.12", "librosa>=0.10", "pyttsx3>=2.90", "opencv-python-headless>=4.9", "imageio>=2.34", "imageio-ffmpeg>=0.4", "diffusers>=0.27", "gymnasium>=0.29", "stable-baselines3>=2.2"]
 
 [project.scripts]
