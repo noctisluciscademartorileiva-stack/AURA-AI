@@ -75,7 +75,7 @@ def apply_chat_command(command):
         return None
     current = current_limits()
     changes = []
-    if re.search(r"\b(modo de búsqueda ilimitado|modo de busqueda ilimitado|búsqueda ilimitada|busqueda ilimitada|busca sin límites|busca sin limites|búsqueda sin límites|busqueda sin limites)\\b", q):
+    if re.search(r"\b(modo de búsqueda ilimitado|modo de busqueda ilimitado|búsqueda ilimitada|busqueda ilimitada|busca sin límites|busca sin limites|búsqueda sin límites|busqueda sin limites)\b", q):
         values = dict(current)
         for key in ("AURA_MAX_SEARCH_PAGES", "AURA_MAX_RESULTS_PER_PAGE",
                     "AURA_MAX_RESPONSE_BYTES", "AURA_MAX_QUERY_CHARS"):
