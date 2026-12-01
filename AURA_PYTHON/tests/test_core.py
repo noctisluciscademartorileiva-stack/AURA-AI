@@ -53,3 +53,32 @@ class CoreTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class AgentTests(unittest.TestCase):
+    def test_agent_workspace_tools_and_path_guard(self):
+        from aura_ai.agent import _tool
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"AURA_AGENT_WORKSPACE": directory}):
+            result = _tool("write_file", {"path": "src/hello.py", "content": "print('hello')"})
+            self.assertEqual(result["written"], "src/hello.py")
+            self.assertIn("hello", _tool("read_file", {"path": "src/hello.py"})["content"])
+            self.assertEqual(len(_tool("list_files", {"path": "src"})["files"]), 1)
+            with self.assertRaises(ValueError):
+                _tool("read_file", {"path": "../outside.txt"})
+
+    def test_agent_runs_model_tool_loop(self):
+        from aura_ai.agent import run_agent
+        from unittest.mock import patch
+        first = {"choices": [{"message": {"content": json.dumps({
+            "action": "tool", "tool": "write_file",
+            "args": {"path": "answer.txt", "content": "AURA works"}
+        })}}]}
+        second = {"choices": [{"message": {"content": json.dumps({
+            "action": "finish", "response": "Creé answer.txt y verifiqué el resultado."
+        })}}]}
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"AURA_AGENT_WORKSPACE": directory}), \\
+             patch("aura_ai.agent.chat", side_effect=[first, second]):
+            result = run_agent("Crea un archivo de prueba", max_steps=3)
+            self.assertEqual(result["status"], "completed")
+            self.assertTrue(os.path.isfile(os.path.join(directory, "answer.txt")))
+            self.assertEqual(len(result["steps"]), 1)
