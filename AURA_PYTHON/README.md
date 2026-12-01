@@ -115,6 +115,14 @@ El repositorio mantiene MIT, tal como se había confirmado anteriormente. MIT pe
 Desde el chat de Windows o Android puedes invocarlo escribiendo `AURA ejecuta: <objetivo>`. Por ejemplo: `AURA ejecuta: revisa mi proyecto, encuentra errores y crea un informe`. El comando delega el objetivo al agente Python local y muestra las acciones ejecutadas. No se ejecuta en mensajes normales; requiere el prefijo explícito.
 
 
+## Una sola mente: AURA AI
+
+Windows y Android usan el mismo núcleo Python, el mismo proveedor/modelo configurado por cada instalación y una identidad central definida en `aura_ai/identity.py`. El chat, Companion, el agente autónomo y el modo creador comparten esa identidad. El agente recibe también las notas de memoria activas que la interfaz le comparte, además de su memoria local persistente.
+
+En Android, los comandos explícitos del agente (`AURA ejecuta:` y las peticiones de autodesarrollo) se reconocen incluso cuando está seleccionado el modo Buscador. En Windows, el chat envía las memorias activas al agente. Las memorias de la interfaz siguen sincronizándose entre PC y teléfono mediante la función de sincronización existente cuando ambos dispositivos están conectados y configurados; no significa que los archivos de extensiones locales se copien automáticamente entre dispositivos ni que exista una nube siempre activa.
+
+Los modos son capacidades de una misma AURA, no inteligencias independientes. El proveedor de modelo y los recursos disponibles pueden diferir entre PC y Android según el hardware y la configuración de cada dispositivo.
+
 ## Respuestas en tiempo real y autodesarrollo
 
 - El endpoint POST /v1/chat/completions acepta stream=true y devuelve fragmentos progresivos mediante Server-Sent Events para proveedores Ollama y OpenAI compatibles que admitan streaming.
