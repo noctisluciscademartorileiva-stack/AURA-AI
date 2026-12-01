@@ -63,7 +63,9 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, GRAPH.add_edge(data.get("source_id"), data.get("relation"), data.get("target_id"), data.get("source_ref", "api")))
             if self.path == "/v1/learning/graph/search":
                 return self._json(200, GRAPH.neighborhood(data.get("node_id"), data.get("depth", 1), data.get("limit", 100)))
-            if self.path == "/v1/learning/research-url":\n                return self._json(200, AURA_LEARN.research_url(data.get("url", ""), data.get("domain", "general")))\n            if self.path == "/v1/learning/ingest":
+            if self.path == "/v1/learning/research-url":
+                return self._json(200, AURA_LEARN.research_url(data.get("url", ""), data.get("domain", "general")))
+            if self.path == "/v1/learning/ingest":
                 return self._json(200, AURA_LEARN.learn_text(data.get("text", ""), data.get("source", "user-provided"), data.get("domain", "general")))
             if self.path == "/v1/learning/search":
                 return self._json(200, {"results": AURA_LEARN.search_knowledge(data.get("query", ""), data.get("limit", 8), data.get("domain"))})
