@@ -589,7 +589,10 @@ class MainActivity : Activity() {
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty() || !sendButton.isEnabled) return
-        if (activeMode == "search") {
+        val selfDevelopRequest = prompt.contains("desarróllate", ignoreCase = true) ||
+            prompt.contains("desarrollate", ignoreCase = true)
+        val explicitAgentRequest = prompt.startsWith("AURA ejecuta:", ignoreCase = true) || selfDevelopRequest
+        if (activeMode == "search" && !explicitAgentRequest) {
             input.setText("")
             addMessage("Tú", "Buscar: " + prompt)
             sendButton.isEnabled = false
@@ -616,11 +619,6 @@ class MainActivity : Activity() {
         io.execute {
             val answer = try {
                 configurePythonCore()
-                val selfDevelopRequest = prompt.contains("desarróllate por ti misma", ignoreCase = true) ||
-                    prompt.contains("desarrollate por ti misma", ignoreCase = true) ||
-                    prompt.contains("desarróllate", ignoreCase = true) ||
-                    prompt.contains("desarrollate", ignoreCase = true)
-                val explicitAgentRequest = prompt.startsWith("AURA ejecuta:", ignoreCase = true) || selfDevelopRequest
                 val agentGoal = if (prompt.startsWith("AURA ejecuta:", ignoreCase = true)) prompt.substringAfter(":").trim() else prompt
                 val settingsReply = if (explicitAgentRequest) runAgentCommand(agentGoal, sharedAgentMemory()) else applyLimitChatCommand(prompt)
                 if (settingsReply != null) settingsReply else {
