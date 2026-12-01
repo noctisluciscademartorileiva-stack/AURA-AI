@@ -7,6 +7,7 @@ from .providers import chat, stream_chat, ProviderError
 from .search import search
 from .settings import apply_chat_command, current_limits, save_limits
 from .agent import run_agent, workspace_path
+from .identity import AURA_IDENTITY_PROMPT
 
 
 def _limit(name, default=0):
@@ -99,6 +100,8 @@ class Handler(BaseHTTPRequestHandler):
                 cap = _limit("AURA_MAX_TOKENS")
                 if cap:
                     max_tokens = min(max_tokens, cap)
+                # One shared AURA identity is prepended to every model-backed chat mode.
+                messages = [{"role": "system", "content": AURA_IDENTITY_PROMPT}] + messages
                 if data.get("stream") is True:
                     self.send_response(200)
                     self.send_header("Content-Type", "text/event-stream; charset=utf-8")
