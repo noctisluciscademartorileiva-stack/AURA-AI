@@ -1,54 +1,71 @@
 # AURA AI — una plataforma para Windows y Android
 
-AURA AI busca mantener una identidad y experiencia comunes en PC y móvil, con motores intercambiables, memoria controlable y soporte para tecnologías abiertas cuando sean compatibles.
+AURA AI comparte una identidad y una experiencia de conversación entre PC y móvil, con motores intercambiables, memoria controlable y prioridad por tecnologías abiertas cuando sus licencias y requisitos lo permiten.
 
 ## Licencia y apertura
 
 - **Código propio:** MIT. Consulta `LICENSE`.
-- **Open Source y Open Weights:** AURA prioriza bibliotecas, motores y modelos con código o pesos disponibles y licencias verificables.
-- **Importante:** Open Weights no equivale automáticamente a Open Source. Los pesos, código, datasets y dependencias pueden tener condiciones distintas. Consulta `OPEN_SOURCE.md` y `OPEN_WEIGHTS_POLICY.md`.
+- **Open Source y Open Weights:** se priorizan bibliotecas, motores y modelos con código o pesos disponibles y licencias verificables.
+- **Importante:** Open Weights no equivale automáticamente a Open Source. Los pesos, el código, los datasets y las dependencias pueden tener condiciones distintas. Consulta `OPEN_SOURCE.md` y `OPEN_WEIGHTS_POLICY.md`.
 
-La licencia MIT se aplica solo a los materiales que el proyecto tiene derecho a licenciar; los componentes de terceros mantienen sus licencias originales.
+La licencia MIT solo cubre los materiales que el proyecto tiene derecho a licenciar; los componentes de terceros mantienen sus licencias originales.
 
-## Estado de Windows 0.5.11
+## Funciones principales
 
-- App Creator genera proyectos estructurados como JSON con archivos completos.
-- Permite guardar hasta 25 archivos fuente en `Documentos/AURA AI Projects/<proyecto>`.\n- Incluye auditoría estática de rutas, tamaños y posibles secretos.\n- Añade compilación experimental para proyectos Node.js con `package-lock.json` y `scripts.build`, usando Docker Desktop. La instalación usa `npm ci --ignore-scripts`; build y pruebas se ejecutan sin red, con límites de recursos y sin capacidades adicionales. Requiere Docker instalado y abierto.
-- Valida rutas, tamaño y bloquea ejecutables y scripts de instalación.
-- Guardar archivos no ejecuta ni compila el código generado.
+- **Buscador:** abre DuckDuckGo desde AURA. La síntesis integrada de fuentes todavía está pendiente.
+- **Companion:** chat con motores locales compatibles y contexto de memoria local.
+- **Creador de apps:** genera proyectos estructurados. En Windows puede guardar archivos y realizar una compilación experimental aislada de proyectos Node.js compatibles con npm y Docker.
+- **Agente Python:** puede ejecutar tareas Python, instalar paquetes en su entorno de trabajo, guardar recuerdos y crear/probar extensiones. El código del agente se ejecuta con los permisos del usuario; no es un sandbox de seguridad fuerte.
+- **Motores locales:** Android incluye selección de modelos GGUF e integración nativa con llama.cpp. La compatibilidad real depende del modelo, memoria disponible y arquitectura del dispositivo.
+- **Streaming:** el chat puede mostrar respuestas progresivamente con proveedores HTTP compatibles; no todas las rutas nativas locales transmiten tokens progresivamente.
 
-## Catálogo de modelos\n\nEl catálogo de candidatos está en `03_WINDOWS_DESKTOP/models-catalog.json` y se muestra en la sección Motores. Incluye enlaces a las fichas oficiales y licencia declarada; no descarga ni activa modelos automáticamente. Verifica siempre la revisión exacta y sus condiciones.\n\n## Estado actual
+## Creador de apps en Android
 
-- Buscador abre DuckDuckGo; todavía no sintetiza fuentes dentro de AURA.
-- Companion usa motores locales compatibles y contexto de memoria local.
-- App Creator genera y guarda código fuente. La compilación aislada inicial solo admite proyectos Node.js compatibles con npm y Docker; Android/Gradle, Python y proyectos nativos todavía no se compilan automáticamente.
-- Android incluye selección de GGUF e integración nativa llama.cpp en el código; hay que validar cada versión en CI y en dispositivos reales.
-- Sincronización PC–Android por LAN requiere configuración inicial, misma red y aplicaciones abiertas.
+- El modo Crear apps genera un proyecto estructurado como JSON y valida las rutas y tamaños de los archivos.
+- Permite exportar hasta 25 archivos fuente en un ZIP mediante el selector de documentos de Android.
+- Añade archivos de información, instrucciones y pruebas cuando el modelo los proporciona.
+- La exportación entrega código fuente: **no significa que el proyecto haya sido compilado, probado ni convertido automáticamente en APK/EXE**.
+- La compilación de AURA para Android se realiza en CI. La compilación de proyectos arbitrarios Android/Gradle, Python o nativos desde el propio teléfono todavía no está implementada.
 
-## Compilar Windows
+## Sincronización PC–Android
 
-`npm install`, `npm run check:desktop` y `npm run build:win`.
+- La sincronización de conversación y recuerdos funciona por LAN.
+- Requiere que ambos dispositivos estén en la misma red, que AURA esté abierta en ambos y una configuración inicial de dirección y código.
+- Después de esa configuración, AURA intenta sincronizar automáticamente cada 15 segundos y vuelve a intentar cuando pierde la conexión.
+- No es una nube permanente: no sincroniza cuando las aplicaciones están cerradas ni garantiza sincronización fuera de la red local.
+
+## Windows
+
+El proyecto de escritorio está en `03_WINDOWS_DESKTOP/`.
+
+Para compilar en Windows:
+
+```bash
+npm install
+npm run check:desktop
+npm run build:win
+```
+
+La compilación aislada del Creador en Windows es experimental y requiere Docker Desktop instalado y abierto. Solo admite proyectos Node.js con `package-lock.json` y un script `build`; instala con `npm ci --ignore-scripts` y ejecuta build/pruebas sin red y con límites de recursos. Guardar archivos no ejecuta ni compila el código generado.
 
 ## Android (APK ARM64 + x86_64)
 
 El proyecto Android está en `02_ANDROID_SOURCE/`. El flujo `Build Android APK` usa Android SDK 35, NDK 27.2.12479018, CMake 3.22.1 y llama.cpp fijado a `v1.1.0`; compila para `arm64-v8a` y `x86_64`.
 
-## Herramienta Python de auditoría del creador
+## Pruebas Python
 
-AURA incluye `tools/aura_project_audit.py`, un análisis estático para revisar proyectos exportados. No ejecuta código generado. Ejecuta sus pruebas con:
-
-```bash
-python -m unittest discover -s tests -v
-```
-
-Auditar un proyecto:
+AURA incluye pruebas del núcleo Python y una herramienta de auditoría estática para proyectos exportados:
 
 ```bash
+python -m unittest discover -s AURA_PYTHON/tests -v
 python tools/aura_project_audit.py proyecto.json
 ```
 
+La auditoría no ejecuta el código del proyecto generado.
+
 ## Documentación
 
-- `OPEN_SOURCE.md`: alcance de MIT, apertura y componentes de terceros.
+- `AURA_CORE/`: identidad, formatos de conversación/memoria y contrato multiplataforma.
+- `OPEN_SOURCE.md`: alcance de MIT y componentes de terceros.
 - `OPEN_WEIGHTS_POLICY.md`: criterios para modelos y motores abiertos.
-- `CONTRIBUTING.md`: pautas de contribución.
+- `CONTRIBUTING.md`: pautas para contribuir.
