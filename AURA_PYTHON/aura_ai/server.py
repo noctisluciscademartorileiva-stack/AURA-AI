@@ -5,6 +5,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .catalog import list_models
 from .providers import chat, ProviderError
 from .search import search
+from .settings import apply_chat_command, current_limits, save_limits
 
 
 def _limit(name, default=0):
@@ -38,11 +39,18 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"app": "AURA AI Python Core", "status": "ok", "version": "0.2.0"})
         if self.path == "/v1/models":
             return self._json(200, {"data": list_models()})
+        if self.path == "/v1/config":
+            return self._json(200, {"limits": current_limits()})
         return self._json(404, {"error": "Not found"})
     def do_POST(self):
         try:
             data = self._body()
             if self.path == "/v1/config":
+                if "command" in data:
+                    answer = apply_chat_command(data.get("command", ""))
+                    if answer is None:
+                        return self._json(200, {"configured": False, "matched": False, "limits": current_limits()})
+                    return self._json(200, {"configured": True, "matched": True, "message": answer, "limits": current_limits()})
                 mode = str(data.get("mode", "openai")).lower()
                 model = str(data.get("model", "")).strip()
                 if not model or len(model) > 256:
@@ -68,17 +76,9 @@ class Handler(BaseHTTPRequestHandler):
                     return self._json(400, {"error": "Unsupported provider mode."})
                 limits = data.get("limits", {})
                 if isinstance(limits, dict):
-                    allowed = ("AURA_MAX_SEARCH_PAGES", "AURA_MAX_RESULTS_PER_PAGE", "AURA_MAX_RESPONSE_BYTES",
-                               "AURA_MAX_HTTP_BODY_BYTES", "AURA_MAX_TOKENS", "AURA_MAX_QUERY_CHARS")
-                    for key in allowed:
-                        if key in limits:
-                            value = max(0, int(limits[key]))
-                            if value:
-                                os.environ[key] = str(value)
-                            else:
-                                os.environ.pop(key, None)
+                    save_limits(limits)
                 return self._json(200, {"configured": True, "mode": mode, "model": model,
-                                        "limits": {key: _limit(key) for key in ("AURA_MAX_SEARCH_PAGES", "AURA_MAX_RESULTS_PER_PAGE", "AURA_MAX_RESPONSE_BYTES", "AURA_MAX_HTTP_BODY_BYTES", "AURA_MAX_TOKENS", "AURA_MAX_QUERY_CHARS")}})
+                                        "limits": current_limits()})
             if self.path == "/v1/search":
                 return self._json(200, search(data.get("query", ""), data.get("pages", 1), data.get("per_page", 20)))
             if self.path == "/v1/chat/completions":
