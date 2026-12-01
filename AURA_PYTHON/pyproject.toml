@@ -10,7 +10,7 @@ readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }
 authors = [{ name = "AURA AI Project" }]
-dependencies = []
+dependencies = []\n\n[project.optional-dependencies]\ntraining = ["torch>=2.2", "transformers>=4.40", "datasets>=2.18", "peft>=0.10", "accelerate>=0.29"]\nimage = ["Pillow>=10"]\naudio = ["soundfile>=0.12", "librosa>=0.10"]\nvideo = ["opencv-python-headless>=4.9", "imageio>=2.34"]\nall = ["torch>=2.2", "transformers>=4.40", "datasets>=2.18", "peft>=0.10", "accelerate>=0.29", "Pillow>=10", "soundfile>=0.12", "librosa>=0.10", "opencv-python-headless>=4.9", "imageio>=2.34"]
 
 [project.scripts]
 aura-ai = "aura_ai.__main__:main"
