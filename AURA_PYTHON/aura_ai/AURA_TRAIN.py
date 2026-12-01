@@ -87,10 +87,10 @@ def train_mlp_classifier(features, labels, hidden_sizes=(128,64), epochs=5, batc
     layers.append(nn.Linear(width,classes))
     selected=("cuda" if torch.cuda.is_available() else "cpu") if device=="auto" else device
     model=nn.Sequential(*layers).to(selected)
-    loader=DataLoader(TensorDataset(x,y),batch_size=max(1,min(int(batch_size),512)),shuffle=True)
+    loader=DataLoader(TensorDataset(x,y),batch_size=max(1,int(batch_size)),shuffle=True)
     optimizer=torch.optim.AdamW(model.parameters(),lr=float(learning_rate))
     criterion=nn.CrossEntropyLoss(); history=[]
-    for epoch in range(max(1,min(int(epochs),500))):
+    for epoch in range(max(1,int(epochs))):
         model.train(); total=0.0; count=0
         for batch_x,batch_y in loader:
             batch_x=batch_x.to(selected); batch_y=batch_y.to(selected)
@@ -113,7 +113,7 @@ def train_reinforcement_agent(env_id, total_timesteps=10000, algorithm="PPO", ou
     algorithms={"PPO":PPO,"A2C":A2C,"DQN":DQN,"SAC":SAC,"TD3":TD3}
     key=str(algorithm).upper()
     if key not in algorithms: raise ValueError("Unsupported RL algorithm.")
-    steps=max(100,min(int(total_timesteps),10000000))
+    steps=max(1,int(total_timesteps))
     env=gym.make(str(env_id))
     try:
         model=algorithms[key]("MlpPolicy",env,verbose=0)
@@ -151,7 +151,7 @@ def train_transformer_lora_from_files(model_path, dataset_path, output_dir, toke
             text=str(record["prompt"])+str(record["completion"])
         else:
             text=str(record.get("text",""))
-        encoded=tokenizer(text,truncation=True,max_length=max(128,min(int(max_length),8192)))
+        encoded=tokenizer(text,truncation=True,max_length=max(1,int(max_length)))
         encoded["labels"]=list(encoded["input_ids"])
         return encoded
     tokenized=dataset.map(encode_record,remove_columns=dataset.column_names)
