@@ -122,7 +122,7 @@ function runDockerBuild(project){
    install.on('error',e=>{if(settled)return;settled=true;clearTimeout(timer);reject(Object.assign(Error('No se pudo iniciar Docker. Instala y abre Docker Desktop: '+e.message),{logs}))});
    install.on('close',code=>{
     if(settled)return;clearTimeout(timer);if(code!==0){settled=true;return reject(Object.assign(Error('La instalación de dependencias falló (código '+code+').'),{logs:logs.slice(-12000)}))}
-    const command='npm run build'+(pkg.scripts.test?' && npm test -- --runInBand':'');
+    const command='npm run build'+(pkg.scripts.test?' && npm test --if-present':'');
     const buildArgs=['run','--rm','--init','--network=none','--memory=2g','--cpus=2','--pids-limit=128','--cap-drop=ALL','--security-opt=no-new-privileges','--read-only','--tmpfs','/tmp:rw,noexec,nosuid,size=256m','--mount','type=bind,source='+workspace+',target=/workspace','-w','/workspace','node:22-alpine','sh','-lc',command];
     const child=spawn('docker',buildArgs,{windowsHide:true,stdio:['ignore','pipe','pipe']});
     child.stdout.on('data',append);child.stderr.on('data',append);
