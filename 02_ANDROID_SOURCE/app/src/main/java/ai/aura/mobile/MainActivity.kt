@@ -370,12 +370,18 @@ class MainActivity : Activity() {
             require(totalBytes <= 8_000_000) { "El proyecto supera 8 MB." }
             validated.add(path to content)
         }
-        val description = project.optString("description").takeIf { it.isNotBlank() }
-        if (description != null) validated.add("AURA-INFO.txt" to description)
-        val instructions = project.optString("instructions").takeIf { it.isNotBlank() }
-        val tests = project.optString("tests").takeIf { it.isNotBlank() }
-        if (instructions != null) validated.add("AURA-INSTRUCCIONES.txt" to instructions)
-        if (tests != null) validated.add("AURA-PRUEBAS.txt" to tests)
+        fun addMetadataFile(path: String, rawValue: String) {
+            val value = rawValue.take(20_000)
+            if (value.isBlank()) return
+            require(seen.add(path.lowercase())) { "El archivo generado entra en conflicto con un archivo del proyecto: $path" }
+            val bytes = value.toByteArray(Charsets.UTF_8).size
+            totalBytes += bytes
+            require(totalBytes <= 8_000_000) { "El proyecto supera 8 MB al añadir sus archivos auxiliares." }
+            validated.add(path to value)
+        }
+        addMetadataFile("AURA-INFO.txt", project.optString("description"))
+        addMetadataFile("AURA-INSTRUCCIONES.txt", project.optString("instructions"))
+        addMetadataFile("AURA-PRUEBAS.txt", project.optString("tests"))
         pendingProjectName = safeName
         pendingProjectFiles = validated
         return "Proyecto estructurado y validado: $safeName · ${validated.size} archivos · ${totalBytes} bytes de código. Pulsa ‘Exportar proyecto ZIP’ para guardarlo. AURA no afirma que lo haya compilado ni probado."
