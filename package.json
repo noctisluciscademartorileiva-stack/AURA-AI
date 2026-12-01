@@ -8,7 +8,7 @@
   "private": true,
   "scripts": {
     "start:pc": "electron .",
-    "build:win": "electron-builder --win nsis portable",
+    "build:win": "electron-builder --win nsis portable --publish never",
     "check:desktop": "node --check desktop-main.cjs && node --check 03_WINDOWS_DESKTOP/app.js"
   },
   "devDependencies": {
