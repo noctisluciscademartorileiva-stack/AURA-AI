@@ -16,6 +16,50 @@ def _post_json(url, payload, timeout=180, headers=None):
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         raise ProviderError(f"Model provider request failed: {exc}") from exc
 
+def stream_chat(messages, model="auto", temperature=0.7, max_tokens=1024):
+    """Yield generated text fragments from Ollama or OpenAI-compatible streaming APIs."""
+    import urllib.request
+    import urllib.error
+    ollama_url = os.getenv("AURA_OLLAMA_URL", "").rstrip("/")
+    ollama_model = os.getenv("AURA_OLLAMA_MODEL", "")
+    openai_url = os.getenv("AURA_OPENAI_BASE_URL", "").rstrip("/")
+    openai_model = os.getenv("AURA_OPENAI_MODEL", "")
+    if ollama_url and ollama_model:
+        payload = {"model": ollama_model, "messages": messages, "stream": True, "options": {"temperature": temperature, "num_predict": max_tokens}}
+        url = ollama_url + "/api/chat"
+        headers = {"Content-Type": "application/json"}
+    elif openai_url and openai_model:
+        payload = {"model": openai_model if model == "auto" else model, "messages": messages, "temperature": temperature, "max_tokens": max_tokens, "stream": True}
+        url = openai_url + "/chat/completions"
+        headers = {"Content-Type": "application/json"}
+        if os.getenv("AURA_OPENAI_API_KEY"):
+            headers["Authorization"] = "Bearer " + os.getenv("AURA_OPENAI_API_KEY")
+    else:
+        raise ProviderError("No model configured. Configure Ollama or an OpenAI-compatible provider.")
+    request = urllib.request.Request(url, data=json.dumps(payload).encode("utf-8"), headers=headers, method="POST")
+    try:
+        with urllib.request.urlopen(request, timeout=180) as response:
+            for raw_line in response:
+                line = raw_line.decode("utf-8", "replace").strip()
+                if not line:
+                    continue
+                if line.startswith("data:"):
+                    line = line[5:].strip()
+                    if line == "[DONE]":
+                        break
+                try:
+                    item = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                if "error" in item:
+                    raise ProviderError(str(item["error"]))
+                fragment = item.get("message", {}).get("content", "") or item.get("choices", [{}])[0].get("delta", {}).get("content", "")
+                if fragment:
+                    yield fragment
+    except (urllib.error.URLError, TimeoutError, ValueError) as exc:
+        raise ProviderError(f"Streaming model request failed: {exc}") from exc
+
+
 def chat(messages, model="auto", temperature=0.7, max_tokens=1024):
     ollama_url = os.getenv("AURA_OLLAMA_URL", "").rstrip("/")
     ollama_model = os.getenv("AURA_OLLAMA_MODEL", "")
