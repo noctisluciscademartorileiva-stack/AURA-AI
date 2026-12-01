@@ -141,6 +141,8 @@ function runDockerBuild(project){
 function buildProject(req,res){(async()=>{let project;try{
  project=JSON.parse(await body(req,10485760));
  if(!project||typeof project.name!=='string'||!Array.isArray(project.files)||project.files.length<1||project.files.length>25)return json(res,400,{error:'Proyecto inválido.'});
+ const secretPatterns=[/\b(?:api[_-]?key|secret[_-]?key)\s*[:=]\s*['"][^'"]{8,}/i,/\b(?:access[_-]?token|refresh[_-]?token)\s*[:=]\s*['"][^'"]{8,}/i,/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/];
+ for(const f of project.files){if(!f||typeof f.path!=='string'||typeof f.content!=='string')return json(res,400,{error:'Archivo inválido.'});if(secretPatterns.some(re=>re.test(f.content)))return json(res,400,{error:'Se detectó un posible secreto en '+f.path+'. Retíralo antes de compilar.'})}
  const result=await runDockerBuild(project);
  return json(res,200,{directory:result.directory,message:result.message,logs:result.logs});
  }catch(e){return json(res,400,{error:e.message,logs:e.logs||''})}})()}
