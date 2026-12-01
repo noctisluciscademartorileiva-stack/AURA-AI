@@ -1,0 +1,35 @@
+name: AURA Python Core
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "AURA_PYTHON/**"
+      - ".github/workflows/python-core.yml"
+  pull_request:
+    paths:
+      - "AURA_PYTHON/**"
+      - ".github/workflows/python-core.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Compile Python modules
+        run: python -m compileall -q AURA_PYTHON/aura_ai
+      - name: Run unit tests
+        working-directory: AURA_PYTHON
+        run: python -m unittest discover -s tests -v
+      - name: Verify CLI starts
+        working-directory: AURA_PYTHON
+        run: python -m aura_ai --help
