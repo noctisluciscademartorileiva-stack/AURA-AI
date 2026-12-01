@@ -80,7 +80,9 @@ def _tool(name, args):
         if len(code.encode("utf-8")) > 100000:
             raise ValueError("Python script exceeds 100 KB.")
         script = workspace_path() / ".aura_run_task.py"
-        script.write_text(code, encoding="utf-8")
+        package_dir = workspace_path() / ".aura" / "python_packages"
+        package_dir.mkdir(parents=True, exist_ok=True)
+        script.write_text("import sys\\nsys.path.insert(0, " + repr(str(package_dir)) + ")\\n" + code, encoding="utf-8")
         try:
             result = subprocess.run(
                 [sys.executable, "-I", str(script)],
@@ -98,7 +100,7 @@ def _tool(name, args):
         if not isinstance(package, str) or not package.strip() or len(package) > 200:
             raise ValueError("A valid package specifier is required.")
         result = subprocess.run(
-            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", package],
+            [sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--target", str(workspace_path() / ".aura" / "python_packages"), package],
             cwd=str(workspace_path()), capture_output=True, text=True, timeout=180,
             env={"PATH": os.getenv("PATH", ""), "PYTHONIOENCODING": "utf-8"},
         )
