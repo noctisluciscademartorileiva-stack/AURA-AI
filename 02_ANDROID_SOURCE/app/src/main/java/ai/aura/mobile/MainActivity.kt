@@ -182,7 +182,8 @@ class MainActivity : Activity() {
         for (i in 0 until memories.length()) if (memories.optJSONObject(i)?.optString("text") == value) { status.text = "Ese recuerdo ya existe."; return }
         memories.put(JSONObject().put("text", value).put("createdAt", java.time.Instant.now().toString()))
         while (memories.length() > 100) memories.remove(0)
-        prefs.edit().putString("memories", memories.toString()).apply()
+        localUpdatedAt = System.currentTimeMillis()
+        prefs.edit().putString("memories", memories.toString()).putLong("conversation_updated_at", localUpdatedAt).apply()
         memoryInput.setText("")
         renderMemories()
         status.text = "Recuerdo guardado y listo para sincronizar."
