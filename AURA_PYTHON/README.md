@@ -60,3 +60,31 @@ Los cambios se guardan localmente para el núcleo de cada instalación. En Andro
 
 ## Licencia
 Código propio de este núcleo bajo MIT, sujeto al archivo LICENSE de la raíz. Las dependencias, modelos, pesos y servicios externos mantienen sus propias licencias.
+
+
+## Agente autónomo Python (experimental)
+
+AURA incluye ahora un agente orientado a objetivos, no solo un chat. El modelo configurado propone acciones estructuradas y el núcleo Python las ejecuta y devuelve un registro verificable:
+
+- Explorar el espacio de trabajo (list_files).
+- Leer archivos (read_file).
+- Crear y modificar archivos (write_file), conservando una copia .aura-backup antes de sobrescribir.
+- Ejecutar la suite fija de pruebas Python (run_python_tests).
+- Iterar entre planificación, herramientas y revisión hasta terminar o alcanzar el máximo de pasos de esa ejecución.
+
+### API del agente
+
+- GET /v1/agent/status: muestra disponibilidad, espacio de trabajo y herramientas.
+- POST /v1/agent/run: recibe {"goal":"...","max_steps":6} y ejecuta el ciclo autónomo.
+
+El espacio de trabajo predeterminado es ~/.aura-ai/workspace; se puede cambiar con AURA_AGENT_WORKSPACE. La API solo escucha en localhost de forma predeterminada. Se necesita configurar un modelo compatible (Ollama o API OpenAI-compatible) para que el agente pueda razonar.
+
+### Alcance real y seguridad
+
+Esta es una primera versión funcional del agente, no una AGI ni una IA que se entrena o aprende por sí sola sin supervisión. Puede planificar y ejecutar herramientas locales limitadas, pero no tiene acceso irrestricto al sistema, credenciales, red, terminal general ni a todos los archivos del dispositivo. No ejecuta comandos arbitrarios propuestos por el modelo. Estas barreras evitan que un error o una instrucción maliciosa borre datos o comprometa el equipo. El usuario puede ampliar el catálogo de herramientas deliberadamente.
+
+El número de pasos por ejecución se puede solicitar entre 1 y 12; el límite protege contra bucles infinitos y consumo accidental. La memoria, el hardware, el proveedor y el modelo siguen imponiendo límites reales.
+
+### Licencias
+
+El repositorio mantiene MIT, tal como se había confirmado anteriormente. MIT permite usar, modificar, distribuir y vender el código, conservando el aviso de copyright y licencia. No existe una forma legítima de borrar las licencias de bibliotecas, modelos o pesos de terceros: cada componente conserva sus propios términos. AURA no descarga ni incorpora pesos automáticamente.
