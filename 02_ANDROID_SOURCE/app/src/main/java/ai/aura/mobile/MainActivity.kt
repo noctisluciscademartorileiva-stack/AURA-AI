@@ -30,6 +30,9 @@ class MainActivity : Activity() {
     private lateinit var status: TextView
     private lateinit var endpoint: EditText
     private lateinit var model: EditText
+    private lateinit var searchPagesField: EditText
+    private lateinit var searchPerPageField: EditText
+    private lateinit var maxOutputTokensField: EditText
     private lateinit var messages: LinearLayout
     private lateinit var input: EditText
     private var ggufName = "Ningún GGUF seleccionado"
@@ -99,6 +102,30 @@ class MainActivity : Activity() {
             setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt())
         }
         root.addView(model, matchWrap())
+        fun numberSetting(hintText: String, key: String, defaultValue: Int): EditText {
+            return EditText(this).apply {
+                setSingleLine()
+                inputType = android.text.InputType.TYPE_CLASS_NUMBER
+                hint = hintText
+                setText(prefs.getInt(key, defaultValue).toString())
+                setTextColor(0xFFFFFFFF.toInt())
+                setHintTextColor(0xFF9CA3B8.toInt())
+                addTextChangedListener(object : TextWatcher {
+                    override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+                    override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                        val value = s?.toString()?.toIntOrNull()
+                        if (value != null && value > 0) prefs.edit().putInt(key, value).apply()
+                    }
+                    override fun afterTextChanged(s: Editable?) {}
+                })
+            }
+        }
+        root.addView(label("Páginas de búsqueda solicitadas (sin tope propio de AURA)", 12f))
+        searchPagesField = numberSetting("Páginas", "search_pages", 3); root.addView(searchPagesField, matchWrap())
+        root.addView(label("Resultados solicitados por página", 12f))
+        searchPerPageField = numberSetting("Resultados por página", "search_per_page", 20); root.addView(searchPerPageField, matchWrap())
+        root.addView(label("Tokens máximos de salida solicitados (el modelo decide su máximo real)", 12f))
+        maxOutputTokensField = numberSetting("Tokens de salida", "max_output_tokens", 8192); root.addView(maxOutputTokensField, matchWrap())
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("Conectar") { autoConnect() }, weightWrap())
         actions.addView(button("Elegir GGUF") { pickGguf() }, weightWrap())
@@ -491,7 +518,7 @@ class MainActivity : Activity() {
         val conn = (URL("http://127.0.0.1:8765/v1/search").openConnection() as HttpURLConnection)
         conn.requestMethod = "POST"; conn.connectTimeout = 10000; conn.readTimeout = 60000
         conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
-        val payload = JSONObject().put("query", query).put("pages", 3).put("per_page", 20)
+        val payload = JSONObject().put("query", query).put("pages", searchPagesField.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 3).put("per_page", searchPerPageField.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 20)
         conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
@@ -556,7 +583,7 @@ class MainActivity : Activity() {
                 for (i in 0 until history.length()) requestMessages.put(history.getJSONObject(i))
                 val payload = JSONObject().put("model", selectedModel)
                     .put("messages", requestMessages)
-                    .put("temperature", 0.7).put("max_tokens", 4096)
+                    .put("temperature", 0.7).put("max_tokens", maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 8192)
                 conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                 val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
                 val body = stream.bufferedReader().use { it.readText() }
