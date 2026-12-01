@@ -25,6 +25,9 @@ class MainActivity : Activity() {
     private lateinit var messages: LinearLayout
     private lateinit var input: EditText
     private var ggufName = "Ningún GGUF seleccionado"
+    private val history = JSONArray()
+    private lateinit var sendButton: Button
+    private val prefs by lazy { getSharedPreferences("aura_chat", MODE_PRIVATE) }
     private val candidates = listOf(8080, 1234, 11434, 4891, 1337, 5001)
 
     companion object { private const val PICK_GGUF = 41 }
@@ -34,6 +37,7 @@ class MainActivity : Activity() {
         System.loadLibrary("aura_native")
         buildUi()
         status.text = "AURA lista · " + nativeRuntimeVersion()
+        restoreConversation()
         autoConnect()
     }
 
@@ -64,6 +68,7 @@ class MainActivity : Activity() {
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("Conectar") { autoConnect() }, weightWrap())
         actions.addView(button("Elegir GGUF") { pickGguf() }, weightWrap())
+        actions.addView(button("Borrar chat") { clearConversation() }, weightWrap())
         root.addView(actions)
         root.addView(label(ggufName, 12f))
         val scroll = ScrollView(this)
@@ -73,11 +78,11 @@ class MainActivity : Activity() {
         input = EditText(this).apply {
             hint = "Escribe a AURA…"; setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt())
         }
-        val send = button("Enviar") { sendMessage() }
+        sendButton = button("Enviar") { sendMessage() }
         root.addView(input, matchWrap())
-        root.addView(send, matchWrap())
+        root.addView(sendButton, matchWrap())
         setContentView(root)
-        addMessage("AURA", "Hola. Puedo conectarme a un motor local compatible. Seleccionar un GGUF comprueba el archivo; la inferencia GGUF integrada directamente en el teléfono todavía está en desarrollo.")
+        if (history.length() == 0) addMessage("AURA", "Hola. Puedo conectarme a un motor local compatible. La selección GGUF valida el archivo; la inferencia integrada en el teléfono sigue en desarrollo.")
     }
 
     private fun matchWrap() = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT)
@@ -85,11 +90,42 @@ class MainActivity : Activity() {
     private fun button(text: String, action: () -> Unit) = Button(this).apply { this.text = text; setOnClickListener { action() } }
 
     private fun addMessage(who: String, text: String) {
+        val role = if (who == "Tú") "user" else "assistant"
+        history.put(JSONObject().put("role", role).put("content", text))
+        while (history.length() > 40) history.remove(0)
+        prefs.edit().putString("history", history.toString()).apply()
         val v = TextView(this).apply {
             this.text = "$who: $text"; textSize = 15f; setTextColor(0xFFF2F3FA.toInt())
             setPadding(8, 8, 8, 8)
         }
         messages.addView(v)
+    }
+
+    private fun restoreConversation() {
+        try {
+            val saved = JSONArray(prefs.getString("history", "[]"))
+            for (i in 0 until saved.length()) {
+                val item = saved.getJSONObject(i)
+                val role = item.optString("role")
+                val content = item.optString("content")
+                if (content.isNotBlank() && role in listOf("user", "assistant")) {
+                    history.put(item)
+                    val who = if (role == "user") "Tú" else "AURA"
+                    val v = TextView(this).apply {
+                        text = "$who: $content"; textSize = 15f; setTextColor(0xFFF2F3FA.toInt())
+                        setPadding(8, 8, 8, 8)
+                    }
+                    messages.addView(v)
+                }
+            }
+        } catch (_: Exception) { history.put(JSONObject()) }
+    }
+
+    private fun clearConversation() {
+        history.clear()
+        prefs.edit().remove("history").apply()
+        messages.removeAllViews()
+        addMessage("AURA", "Conversación borrada. ¿En qué puedo ayudarte?")
     }
 
     private fun autoConnect() {
@@ -148,19 +184,22 @@ class MainActivity : Activity() {
 
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
-        if (prompt.isEmpty()) return
+        if (prompt.isEmpty() || !sendButton.isEnabled) return
         input.setText("")
         addMessage("Tú", prompt)
         val base = endpoint.text.toString().trim().trimEnd('/')
         val selectedModel = model.text.toString().trim().ifEmpty { "local-model" }
+        sendButton.isEnabled = false
         status.text = "AURA está pensando…"
         io.execute {
             val answer = try {
                 val conn = (URL("$base/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
                 conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
+                val requestMessages = JSONArray().put(JSONObject().put("role", "system").put("content", "Eres AURA, una asistente útil. Responde en el idioma del usuario y conserva el contexto de esta conversación."))
+                for (i in 0 until history.length()) requestMessages.put(history.getJSONObject(i))
                 val payload = JSONObject().put("model", selectedModel)
-                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+                    .put("messages", requestMessages)
                     .put("temperature", 0.7).put("max_tokens", 512)
                 conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                 val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
@@ -168,7 +207,7 @@ class MainActivity : Activity() {
                 if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP ${conn.responseCode}: $body")
                 JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "Sin respuesta")
             } catch (e: Exception) { "No pude conectar con el motor: ${e.message}" }
-            runOnUiThread { addMessage("AURA", answer); status.text = "Listo" }
+            runOnUiThread { addMessage("AURA", answer); status.text = "Listo"; sendButton.isEnabled = true }
         }
     }
 

@@ -3,7 +3,7 @@
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_ai_aura_mobile_MainActivity_nativeRuntimeVersion(JNIEnv* env, jobject) {
-    return env->NewStringUTF("llama.cpp v1.1.0 · Android NDK · ARM64");
+    return env->NewStringUTF("llama.cpp linked · GGUF inference integration in progress");
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
