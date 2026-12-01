@@ -11,7 +11,7 @@ from pathlib import Path
 
 from .providers import chat, ProviderError
 from .agent_memory import remember, recall
-from .identity import AURA_IDENTITY_PROMPT
+from .identity import AURA_IDENTITY_PROMPT\nfrom .AURA_LEARN import AURA_LEARN\nfrom .AURA_MODEL_MANAGER import MODELS\nfrom .AURA_EVOLUTION import EVOLUTION\nfrom .AURA_MULTIMODAL import MULTIMODAL\nfrom .AURA_TRAIN import capabilities as training_capabilities
 
 DEFAULT_STEPS = 6
 MAX_FILE_BYTES = 1_000_000
@@ -177,7 +177,7 @@ def _tool(name, args):
                 outcomes.append({"target": "android", "status": "unavailable", "error": str(exc) + ". Install Android SDK, JDK 17 and Gradle/Gradle wrapper."})
         return {"project": str(project), "builds": outcomes,
                 "note": "A successful build requires the corresponding host toolchain. Existing installed apps are not replaced automatically."}
-    if name == "remember":
+    if name == "learning_status":\n        return AURA_LEARN.status()\n    if name == "learn_text":\n        return AURA_LEARN.learn_text(args.get("text", ""), args.get("source", "agent"), args.get("domain", "general"))\n    if name == "search_knowledge":\n        return {"results": AURA_LEARN.search_knowledge(args.get("query", ""), args.get("limit", 8), args.get("domain"))}\n    if name == "add_dataset":\n        return AURA_LEARN.add_dataset(args.get("name", "agent_dataset"), args.get("records", []))\n    if name == "evaluate_model":\n        return AURA_LEARN.evaluate(args.get("name", "agent_evaluation"), args.get("metrics", {}), args.get("notes", ""), args.get("baseline"))\n    if name == "training_capabilities":\n        return training_capabilities()\n    if name == "register_model":\n        return MODELS.register(args.get("name"), args.get("location"), args.get("kind", "language"), args.get("code_license", "unknown"), args.get("weights_license", "unknown"), args.get("source", "local"))\n    if name == "propose_evolution":\n        return EVOLUTION.propose(args.get("name"), args.get("description", ""), args.get("files", []), args.get("tests", []))\n    if name == "register_multimodal_asset":\n        return MULTIMODAL.register(args.get("path"), args.get("modality"), args.get("description", ""), args.get("license", "unknown"))\n    if name == "remember":
         return remember(workspace_path(), args.get("text", ""), args.get("category", "note"))
     if name == "recall_memory":
         return {"memories": recall(workspace_path(), args.get("query", ""), args.get("limit", 10))}
@@ -256,13 +256,13 @@ def run_agent(goal, max_steps=DEFAULT_STEPS, self_develop=False, context_memory=
     system = (
         AURA_IDENTITY_PROMPT + " You are also the autonomous software and research agent. Work toward the user's goal "
         "iteratively. You may use ONLY these JSON tools: list_files{path}, read_file{path}, "
-        "write_file{path,content}, create_extension{name,code}, run_extension{name,function,args}, list_extensions{}, build_app{target}, run_python{code,timeout}, install_package{package}, remember{text,category}, recall_memory{query,limit}, run_python_tests{}. Return exactly one JSON object: "
+        "write_file{path,content}, create_extension{name,code}, run_extension{name,function,args}, list_extensions{}, build_app{target}, run_python{code,timeout}, install_package{package}, remember{text,category}, recall_memory{query,limit}, run_python_tests{}, learning_status{}, learn_text{text,source,domain}, search_knowledge{query,limit,domain}, add_dataset{name,records}, evaluate_model{name,metrics,notes,baseline}, training_capabilities{}, register_model{name,location,kind,code_license,weights_license,source}, propose_evolution{name,description,files,tests}, register_multimodal_asset{path,modality,description,license}. Return exactly one JSON object: "
         '{"action":"tool","tool":"...","args":{...},"thought":"brief reason"} to call a tool, '
         'or {"action":"finish","response":"..."} when done. Use workspace-relative paths. '
         "Inspect before editing, make incremental changes, and run tests after code changes. You may execute Python scripts in the workspace and install Python packages with pip when needed. "
         "Use create_extension for reusable Python capabilities in the extensions directory; list_extensions to inspect saved modules; write tests and verify each capability before reporting completion. Use build_app only when the user explicitly requests a rebuild and AURA_PROJECT_ROOT points to a complete local source checkout. "
         "Never claim an action succeeded unless its tool result confirms it. No arbitrary shell command tool or paths outside the workspace are available. "
-        "Python scripts run with the operating-system permissions of this app, so do not access secrets or perform destructive actions."
+        "Use learning tools to store user-authorized knowledge, search memory, build datasets, inspect optional training runtimes and record evaluations. Do not claim a model has been trained unless actual training has run. Proposals are review-only and never auto-applied. Keep source and model license metadata. Python scripts run with the operating-system permissions of this app, so do not access secrets or perform destructive actions."
     )
     if self_develop:
         system += ("\nSELF-DEVELOPMENT MODE: The user explicitly asked AURA to improve itself. "
