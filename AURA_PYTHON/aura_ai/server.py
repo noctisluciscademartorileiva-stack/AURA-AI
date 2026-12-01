@@ -42,6 +42,31 @@ class Handler(BaseHTTPRequestHandler):
     def do_POST(self):
         try:
             data = self._body()
+            if self.path == "/v1/config":
+                mode = str(data.get("mode", "openai")).lower()
+                model = str(data.get("model", "")).strip()
+                if not model or len(model) > 256:
+                    return self._json(400, {"error": "A valid model name is required."})
+                for key in ("AURA_OLLAMA_URL", "AURA_OLLAMA_MODEL", "AURA_OPENAI_BASE_URL", "AURA_OPENAI_MODEL", "AURA_OPENAI_API_KEY"):
+                    os.environ.pop(key, None)
+                if mode == "ollama":
+                    base = str(data.get("base_url", "http://127.0.0.1:11434")).rstrip("/")
+                    if not base.startswith(("http://", "https://")):
+                        return self._json(400, {"error": "Invalid Ollama URL."})
+                    os.environ["AURA_OLLAMA_URL"] = base
+                    os.environ["AURA_OLLAMA_MODEL"] = model
+                elif mode == "openai":
+                    base = str(data.get("base_url", "")).rstrip("/")
+                    if not base.startswith(("http://", "https://")):
+                        return self._json(400, {"error": "Invalid OpenAI-compatible URL."})
+                    os.environ["AURA_OPENAI_BASE_URL"] = base
+                    os.environ["AURA_OPENAI_MODEL"] = model
+                    key = str(data.get("api_key", ""))
+                    if key:
+                        os.environ["AURA_OPENAI_API_KEY"] = key
+                else:
+                    return self._json(400, {"error": "Unsupported provider mode."})
+                return self._json(200, {"configured": True, "mode": mode, "model": model})
             if self.path == "/v1/search":
                 return self._json(200, search(data.get("query", ""), data.get("pages", 1), data.get("per_page", 20)))
             if self.path == "/v1/chat/completions":
