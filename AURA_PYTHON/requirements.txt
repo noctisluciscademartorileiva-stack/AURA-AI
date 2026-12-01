@@ -1,0 +1,3 @@
+# Core uses Python standard library only.
+# Optional local GGUF runtime: pip install llama-cpp-python
+# Optional model downloads/Transformers and image/video runtimes should be installed separately after checking their licenses and hardware requirements.

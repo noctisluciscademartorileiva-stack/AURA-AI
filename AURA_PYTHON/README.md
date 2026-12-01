@@ -1,0 +1,40 @@
+# AURA AI Python Core
+
+Núcleo Python modular de AURA AI. Es una primera implementación funcional y extensible, no un modelo fundacional entrenado desde cero.
+
+## Qué incluye
+- API HTTP local compatible con mensajes tipo OpenAI: `POST /v1/chat/completions`.
+- Adaptadores para Ollama y servidores OpenAI-compatible (por ejemplo llama.cpp server).
+- Catálogo declarativo de modelos con licencia, formato, procedencia y estado.
+- Búsqueda web extensible: DuckDuckGo HTML y proveedor SearXNG configurable, paginación y agregación de resultados.
+- API de estado, modelos y búsqueda.
+- Solo biblioteca estándar de Python; no requiere dependencias para arrancar.
+
+## Ejecutar
+```bash
+python -m aura_ai --host 127.0.0.1 --port 8765
+```
+Abre `http://127.0.0.1:8765/health`.
+
+Configura un motor:
+- Ollama: `AURA_OLLAMA_URL=http://127.0.0.1:11434`, `AURA_OLLAMA_MODEL=qwen2.5:1.5b`
+- API compatible: `AURA_OPENAI_BASE_URL=http://127.0.0.1:8080/v1`, `AURA_OPENAI_MODEL=local-model`
+- Búsqueda SearXNG: `AURA_SEARXNG_URL=https://tu-instancia.example`
+
+Ejemplo de chat:
+```bash
+curl -X POST http://127.0.0.1:8765/v1/chat/completions -H "Content-Type: application/json" -d "{\"model\":\"auto\",\"messages\":[{\"role\":\"user\",\"content\":\"Hola AURA\"}]}"
+```
+Búsqueda:
+```bash
+curl -X POST http://127.0.0.1:8765/v1/search -H "Content-Type: application/json" -d "{\"query\":\"modelos GGUF abiertos\",\"pages\":2}"
+```
+
+## Modelos y licencias
+El catálogo es un índice de candidatos, no descarga pesos ni implica que estén integrados. Revisa licencia y ficha exacta antes de descargar o redistribuir. Open Weights no significa automáticamente Open Source. Los pesos grandes deben descargarse por separado desde sus fuentes oficiales.
+
+## Seguridad y privacidad
+El servidor enlaza a localhost por defecto. No lo publiques directamente en Internet. Los proveedores remotos reciben las consultas enviadas a ellos; usa motores locales si no quieres transmitir prompts. La búsqueda respeta disponibilidad y condiciones técnicas de cada proveedor; no promete acceso ilimitado ni elude controles de acceso.
+
+## Licencia
+Código propio de este núcleo bajo MIT, sujeto al archivo LICENSE de la raíz. Las dependencias, modelos, pesos y servicios externos mantienen sus propias licencias.
