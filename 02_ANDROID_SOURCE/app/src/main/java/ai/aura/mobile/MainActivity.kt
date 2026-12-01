@@ -431,13 +431,55 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun searchWeb(query: String): String {
+        val connection = (URL("https://html.duckduckgo.com/html/?q=" + Uri.encode(query)).openConnection() as HttpURLConnection)
+        connection.requestMethod = "GET"
+        connection.connectTimeout = 10000
+        connection.readTimeout = 15000
+        connection.setRequestProperty("User-Agent", "Mozilla/5.0 (compatible; AURA-AI/1.0)")
+        return try {
+            if (connection.responseCode !in 200..299) throw IllegalStateException("HTTP ${connection.responseCode}")
+            val html = connection.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }.take(2_000_000)
+            val blockPattern = Regex("(?s)<div[^>]*class=[\"'][^\"']*result[^>]*>(.*?)</div>\\s*</div>")
+            val titlePattern = Regex("(?s)<a[^>]*class=[\"'][^\"']*result__a[^\"']*[\"'][^>]*href=[\"']([^\"']+)[\"'][^>]*>(.*?)</a>")
+            val snippetPattern = Regex("(?s)<a[^>]*class=[\"'][^\"']*result__snippet[^\"']*[\"'][^>]*>(.*?)</a>|<td[^>]*class=[\"'][^\"']*result__snippet[^\"']*[\"'][^>]*>(.*?)</td>")
+            fun clean(value: String) = value.replace(Regex("<[^>]+>"), " ").replace("&amp;", "&").replace("&quot;", "\"").replace("&#x27;", "'").replace("&lt;", "<").replace("&gt;", ">").replace(Regex("\\s+"), " ").trim()
+            val results = mutableListOf<String>()
+            for (block in blockPattern.findAll(html)) {
+                val match = titlePattern.find(block.groupValues[1]) ?: continue
+                val rawUrl = match.groupValues[1].replace("&amp;", "&")
+                val target = try {
+                    val parsed = java.net.URI(rawUrl)
+                    val redirect = parsed.rawQuery?.split("&")?.firstOrNull { it.startsWith("uddg=") }?.substringAfter("uddg=")
+                    if (redirect != null) java.net.URLDecoder.decode(redirect, "UTF-8") else rawUrl
+                } catch (_: Exception) { rawUrl }
+                if (!target.startsWith("https://") && !target.startsWith("http://")) continue
+                val snippetMatch = snippetPattern.find(block.groupValues[1])
+                val snippet = if (snippetMatch != null) clean(snippetMatch.groupValues[1] + snippetMatch.groupValues[2]) else ""
+                results.add("${results.size + 1}. ${clean(match.groupValues[2])}\\n$target" + if (snippet.isNotBlank()) "\\n$snippet" else "")
+                if (results.size >= 6) break
+            }
+            if (results.isEmpty()) "No encontré resultados visibles. Puedes abrir la búsqueda completa: https://duckduckgo.com/?q=" + Uri.encode(query)
+            else "Resultados para: $query\\n\\n" + results.joinToString("\\n\\n")
+        } finally { connection.disconnect() }
+    }
+
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty() || !sendButton.isEnabled) return
         if (activeMode == "search") {
             input.setText("")
-            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://duckduckgo.com/?q=" + Uri.encode(prompt)))) ; status.text = "Búsqueda abierta en el navegador." }
-            catch (e: Exception) { status.text = "No se pudo abrir el navegador: ${e.message}" }
+            addMessage("Tú", "Buscar: " + prompt)
+            sendButton.isEnabled = false
+            status.text = "Buscando en la web…"
+            io.execute {
+                val result = try { searchWeb(prompt) } catch (e: Exception) { "La búsqueda falló: ${e.message}" }
+                runOnUiThread {
+                    addMessage("AURA", result)
+                    status.text = "Búsqueda terminada"
+                    sendButton.isEnabled = true
+                }
+            }
             return
         }
         input.setText("")
