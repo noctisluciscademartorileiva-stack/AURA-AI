@@ -19,11 +19,20 @@
     "appId": "com.auraai.desktop",
     "productName": "AURA AI",
     "asar": true,
-    "directories": { "output": "dist-pc" },
-    "files": ["desktop-main.cjs", "package.json", "03_WINDOWS_DESKTOP/**/*"],
+    "directories": {
+      "output": "dist-pc"
+    },
+    "files": [
+      "desktop-main.cjs",
+      "package.json",
+      "03_WINDOWS_DESKTOP/**/*"
+    ],
     "win": {
-      "target": ["nsis", "portable"],
-      "artifactName": "AURA-AI-${version}-${target}.${ext}"
+      "target": [
+        "nsis",
+        "portable"
+      ],
+      "artifactName": "AURA-AI-${version}-${arch}.${ext}"
     },
     "nsis": {
       "oneClick": false,
@@ -32,7 +41,12 @@
       "createStartMenuShortcut": true,
       "shortcutName": "AURA AI"
     },
-    "portable": { "artifactName": "AURA-AI-${version}-Portable.${ext}" }
+    "portable": {
+      "artifactName": "AURA-AI-${version}-Portable.${ext}"
+    }
   },
-  "engines": { "node": ">=20.0.0", "npm": ">=10.0.0" }
+  "engines": {
+    "node": ">=20.0.0",
+    "npm": ">=10.0.0"
+  }
 }
