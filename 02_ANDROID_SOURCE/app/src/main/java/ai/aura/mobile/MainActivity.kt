@@ -269,7 +269,7 @@ class MainActivity : Activity() {
                             if (role !in listOf("user", "assistant") || content.isBlank()) continue
                             history.put(JSONObject().put("role", role).put("content", content))
                             val who = if (role == "user") "Tú" else "AURA"
-                            val view = TextView(this).apply { text = "$" + "who: $" + "content"; textSize = 15f; setTextColor(0xFFF2F3FA.toInt()); setPadding(8,8,8,8) }
+                            val view = TextView(this).apply { text = "${who}: ${content}"; textSize = 15f; setTextColor(0xFFF2F3FA.toInt()); setPadding(8,8,8,8) }
                             messages.addView(view)
                         }
                         localUpdatedAt = remoteTime
@@ -277,7 +277,7 @@ class MainActivity : Activity() {
                         status.text = "Conversación recibida desde tu PC · sincronizada"
                     }
                 } else if (showResult) runOnUiThread { status.text = "AURA PC y Android ya están sincronizados." }
-            } catch (e: Exception) { if (showResult) runOnUiThread { status.text = "No se pudo sincronizar: $" + "{" + "e.message}. Comprueba Wi-Fi y firewall." } }
+            } catch (e: Exception) { if (showResult) runOnUiThread { status.text = "No se pudo sincronizar: ${e.message}. Comprueba Wi-Fi y firewall." } }
         }
     }
 
