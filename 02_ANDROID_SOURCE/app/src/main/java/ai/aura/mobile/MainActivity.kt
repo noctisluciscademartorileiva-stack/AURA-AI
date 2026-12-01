@@ -125,7 +125,7 @@ class MainActivity : Activity() {
     }
 
     private fun clearConversation() {
-        history.clear()
+        while (history.length() > 0) history.remove(0)
         prefs.edit().remove("history").apply()
         messages.removeAllViews()
         addMessage("AURA", "Conversación borrada. ¿En qué puedo ayudarte?")
@@ -176,7 +176,8 @@ class MainActivity : Activity() {
                     ?: throw IllegalArgumentException("No se pudo leer el archivo")
                 require(root.optString("schema") == "aura-conversation-v1") { "Formato de conversación no compatible" }
                 val imported = root.optJSONArray("messages") ?: JSONArray()
-                history.clear(); messages.removeAllViews()
+                while (history.length() > 0) history.remove(0)
+                messages.removeAllViews()
                 for (i in 0 until imported.length()) {
                     val item = imported.getJSONObject(i)
                     val role = item.optString("role")
