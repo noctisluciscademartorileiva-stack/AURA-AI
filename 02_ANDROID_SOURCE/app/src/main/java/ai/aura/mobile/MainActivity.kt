@@ -398,7 +398,7 @@ class MainActivity : Activity() {
                 val conn = (URL("$base/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
                 conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
-                val requestMessages = JSONArray().put(JSONObject().put("role", "system").put("content", "Eres AURA AI, una única inteligencia compartida entre sus versiones de PC y Android. Mantén la misma identidad, responde en el idioma del usuario y conserva el contexto disponible."))
+                val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\\n") { "- " + it }\n                val systemPrompt = "Eres AURA AI, una única inteligencia compartida entre sus versiones de PC y Android. Mantén la misma identidad, responde en el idioma del usuario y conserva el contexto disponible." + if (memoryContext.isNotBlank()) "\\n\\nRecuerdos relevantes del usuario (úsalos solo cuando ayuden):\\n" + memoryContext else ""\n                val requestMessages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt))
                 for (i in 0 until history.length()) requestMessages.put(history.getJSONObject(i))
                 val payload = JSONObject().put("model", selectedModel)
                     .put("messages", requestMessages)
