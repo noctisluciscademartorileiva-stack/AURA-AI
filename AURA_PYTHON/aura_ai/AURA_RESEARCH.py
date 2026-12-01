@@ -54,3 +54,15 @@ def fetch_url(url,domain="general",timeout=15):
     content=html.unescape(re.sub(r"<script[\s\S]*?</script>|<style[\s\S]*?</style>|<[^>]+>"," ",data.decode("utf-8",errors="replace"),flags=re.I))
     content=re.sub(r"\s+"," ",content).strip()
     return ingest_text(content,url,domain)
+
+
+def research_query(query,pages=1,per_page=10,domain="general"):
+    """Search using AURA's configured provider and store the returned sourced snippets."""
+    from .search import search
+    result=search(query,pages,per_page)
+    stored=[]
+    for item in result.get("results",[]):
+        text="Title: "+item.get("title","")+"\nURL: "+item.get("url","")+"\nSnippet: "+item.get("snippet","")
+        stored.append(MEMORY.add(text,item.get("url","search-result"),domain,
+            {"provider":item.get("provider"),"page":item.get("page"),"query":query}))
+    return {"query":query,"results_found":len(stored),"memory_ids":stored,"errors":result.get("errors",[])}
