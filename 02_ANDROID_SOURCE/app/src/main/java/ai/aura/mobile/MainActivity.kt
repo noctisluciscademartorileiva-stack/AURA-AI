@@ -22,7 +22,7 @@ import java.util.concurrent.Executors
 class MainActivity : Activity() {
     private external fun nativeRuntimeVersion(): String
     private external fun nativeLoadModel(path: String): String
-    private external fun nativeGenerate(prompt: String): String
+    private external fun nativeGenerate(prompt: String, maxTokens: Int): String
     private var nativeModelReady = false
     private var activeMode = "companion"
     private external fun nativeValidateGguf(header: ByteArray): Boolean
@@ -571,7 +571,7 @@ class MainActivity : Activity() {
                     }
                     append("Assistant:")
                 }
-                if (nativeModelReady) nativeGenerate(localPrompt) else {
+                if (nativeModelReady) nativeGenerate(localPrompt, maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 8192) else {
                 configurePythonCore()
                 val conn = (URL("http://127.0.0.1:8765/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
