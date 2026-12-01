@@ -128,3 +128,12 @@ class AgentMemoryTests(unittest.TestCase):
                 remember(directory, "")
             with self.assertRaises(ValueError):
                 remember(directory, "x" * 4001)
+
+
+class AdultModeTests(unittest.TestCase):
+    def test_adult_mode_requires_explicit_confirmation(self):
+        from aura_ai.adult_mode import require_adult_confirmation, adult_mode_prompt
+        with self.assertRaises(ValueError):
+            require_adult_confirmation(False)
+        self.assertTrue(require_adult_confirmation(True))
+        self.assertIn("18", adult_mode_prompt())
