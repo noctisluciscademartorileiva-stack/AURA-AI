@@ -1,14 +1,47 @@
 'use strict';
 const {app,BrowserWindow,dialog,shell}=require('electron');
-const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path'),{spawn}=require('node:child_process');
 const HOST='127.0.0.1',WEB_ROOT=path.resolve(__dirname,'03_WINDOWS_DESKTOP'),ALLOWED_PORTS=new Set([8080,1234,11434,4891,1337,5001,5000]);
 const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
-let server,mainWindow,appOrigin;
+let server,mainWindow,appOrigin,setupChild=null;
+const setupDir=app.getPath('userData'),setupStateFile=path.join(setupDir,'engine-setup-state.json'),setupLogFile=path.join(setupDir,'engine-setup.log');
+function getSetupState(){try{return JSON.parse(fs.readFileSync(setupStateFile,'utf8'))}catch{return{state:'idle',message:'Preparación no iniciada.'}}}
+function startOllamaSetup(){const current=getSetupState();if(current.state==='running')return{started:true,message:'La preparación ya está en marcha.'};fs.mkdirSync(setupDir,{recursive:true});fs.writeFileSync(setupLogFile,'AURA AI - preparación del motor local\\r\\n');const script=String.raw`$ErrorActionPreference='Stop'
+$state=Join-Path $PSScriptRoot 'engine-setup-state.json'
+$log=Join-Path $PSScriptRoot 'engine-setup.log'
+function Set-State([string]$s,[string]$m){@{state=$s;message=$m;updatedAt=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content -Encoding UTF8 $state}
+try {
+ Set-State 'running' 'Comprobando Ollama…'
+ $ollama=(Get-Command ollama.exe -ErrorAction SilentlyContinue).Source
+ if(-not $ollama){
+  Set-State 'running' 'Descargando instalador oficial de Ollama…'
+  $installer=Join-Path $env:TEMP 'AURA-OllamaInstall.ps1'
+  Invoke-WebRequest -Uri 'https://ollama.com/install.ps1' -OutFile $installer
+  Set-State 'running' 'Ejecutando instalador oficial de Ollama…'
+  & ([scriptblock]::Create((Get-Content -Raw $installer))) *>> $log
+  Remove-Item $installer -Force -ErrorAction SilentlyContinue
+  $env:Path += ';'+(Join-Path $env:LOCALAPPDATA 'Programs\Ollama')+';'+(Join-Path $env:ProgramFiles 'Ollama')
+  $ollama=(Get-Command ollama.exe -ErrorAction SilentlyContinue).Source
+ }
+ if(-not $ollama){$paths=@((Join-Path $env:LOCALAPPDATA 'Programs\Ollama\ollama.exe'),(Join-Path $env:ProgramFiles 'Ollama\ollama.exe'));$ollama=$paths|Where-Object{Test-Path $_}|Select-Object -First 1}
+ if(-not $ollama){throw 'No se encontró ollama.exe después de la instalación.'}
+ $ready=$false
+ for($i=0;$i -lt 20;$i++){try{$null=Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 2;$ready=$true;break}catch{Start-Sleep -Seconds 2}}
+ if(-not $ready){Start-Process -FilePath $ollama -ArgumentList 'serve' -WindowStyle Hidden;for($i=0;$i -lt 30;$i++){try{$null=Invoke-RestMethod -Uri 'http://127.0.0.1:11434/api/tags' -TimeoutSec 2;$ready=$true;break}catch{Start-Sleep -Seconds 2}}}
+ if(-not $ready){throw 'Ollama se instaló, pero su servidor local no respondió en el puerto 11434.'}
+ Set-State 'running' 'Descargando Qwen2.5 1.5B (aprox. 986 MB)…'
+ & $ollama pull 'qwen2.5:1.5b' *>> $log
+ if($LASTEXITCODE -ne 0){throw "ollama pull terminó con código $LASTEXITCODE"}
+ Set-State 'completed' 'Ollama y Qwen2.5 1.5B están instalados y listos.'
+} catch {($_|Out-String)|Add-Content $log;Set-State 'failed' $_.Exception.Message}
+`;
+const scriptFile=path.join(setupDir,'prepare-ollama.ps1');fs.writeFileSync(scriptFile,script,'utf8');fs.writeFileSync(setupStateFile,JSON.stringify({state:'running',message:'Preparación iniciada…'}));setupChild=spawn('powershell.exe',['-NoProfile','-NonInteractive','-ExecutionPolicy','Bypass','-File',scriptFile],{windowsHide:true,stdio:'ignore'});setupChild.on('exit',(code)=>{const s=getSetupState();if(s.state==='running')fs.writeFileSync(setupStateFile,JSON.stringify({state:'failed',message:'El proceso de instalación terminó inesperadamente (código '+code+').' }));setupChild=null});return{started:true,message:'Preparación iniciada. Puedes consultar el progreso aquí.'};}
+function setupStatus(){const s=getSetupState();let log='';try{log=fs.readFileSync(setupLogFile,'utf8').slice(-2500)}catch{}return{...s,log};}
 function csp(){return ["default-src 'self'","script-src 'self'","style-src 'self' 'unsafe-inline'","connect-src 'self' https://duckduckgo.com","img-src 'self' data:","object-src 'none'","base-uri 'none'","form-action 'none'","frame-ancestors 'none'"].join('; ')}
 function json(res,status,obj){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(obj))}
 function body(req,limit=1048576){return new Promise((resolve,reject)=>{let n=0,a=[];req.on('data',b=>{n+=b.length;if(n>limit){reject(Error('Body too large'));req.destroy()}else a.push(b)});req.on('end',()=>resolve(Buffer.concat(a).toString('utf8')));req.on('error',reject)})}
 function proxy(req,res){(async()=>{let x;try{x=JSON.parse(await body(req))}catch{return json(res,400,{error:'Invalid request'})}const port=Number(x.port),p=String(x.path||''),method=String(x.method||'GET').toUpperCase();if(!ALLOWED_PORTS.has(port)||!/^\/(v1\/(models|chat\/completions)|api\/(tags|chat))$/.test(p)||!['GET','POST'].includes(method))return json(res,400,{error:'Target not allowed'});const payload=method==='POST'?JSON.stringify(x.body||{}):null,headers={Accept:'application/json'};if(payload)headers['Content-Type']='application/json';if(typeof x.authorization==='string'&&x.authorization.length<=512&&x.authorization)headers.Authorization='Bearer '+x.authorization;const up=http.request({host:'127.0.0.1',port,path:p,method,headers,timeout:method==='POST'?125000:2500},r=>{let n=0,a=[];r.on('data',b=>{n+=b.length;if(n>5242880){up.destroy(Error('Response too large'));return}a.push(b)});r.on('end',()=>{res.writeHead(r.statusCode||502,{'Content-Type':r.headers['content-type']||'application/json','Cache-Control':'no-store'});res.end(Buffer.concat(a))})});up.on('timeout',()=>up.destroy(Error('Engine timeout')));up.on('error',e=>{if(!res.headersSent)json(res,502,{error:e.message})});if(payload)up.write(payload);up.end()})().catch(e=>{if(!res.headersSent)json(res,500,{error:e.message})})}
-function startServer(){return new Promise((resolve,reject)=>{server=http.createServer((req,res)=>{let p;try{p=decodeURIComponent(new URL(req.url,appOrigin).pathname)}catch{return res.writeHead(400).end()}if(p==='/api/engine'&&req.method==='POST')return proxy(req,res);if(req.method!=='GET'&&req.method!=='HEAD')return res.writeHead(405,{Allow:'GET, HEAD, POST'}).end();if(p==='/health')return json(res,200,{app:'AURA AI',status:'ok'});if(p==='/')p='/index.html';const f=path.resolve(WEB_ROOT,'.'+p);if(!f.startsWith(WEB_ROOT+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.writeHead(200,{'Content-Type':MIME[path.extname(f).toLowerCase()]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':csp()});if(req.method==='HEAD')return res.end();fs.createReadStream(f).pipe(res)});server.once('error',reject);server.listen(0,HOST,()=>{appOrigin='http://'+HOST+':'+server.address().port;resolve()})})}
+function startServer(){return new Promise((resolve,reject)=>{server=http.createServer((req,res)=>{let p;try{p=decodeURIComponent(new URL(req.url,appOrigin).pathname)}catch{return res.writeHead(400).end()}if(p==='/api/engine'&&req.method==='POST')return proxy(req,res);if(p==='/api/setup/status'&&req.method==='GET')return json(res,200,setupStatus());if(p==='/api/setup/ollama'&&req.method==='POST'){if(process.platform!=='win32')return json(res,400,{error:'La instalación automática de Ollama está disponible en Windows.'});try{return json(res,202,startOllamaSetup())}catch(e){return json(res,500,{error:e.message})}}if(req.method!=='GET'&&req.method!=='HEAD')return res.writeHead(405,{Allow:'GET, HEAD, POST'}).end();if(p==='/health')return json(res,200,{app:'AURA AI',status:'ok'});if(p==='/')p='/index.html';const f=path.resolve(WEB_ROOT,'.'+p);if(!f.startsWith(WEB_ROOT+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.writeHead(200,{'Content-Type':MIME[path.extname(f).toLowerCase()]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':csp()});if(req.method==='HEAD')return res.end();fs.createReadStream(f).pipe(res)});server.once('error',reject);server.listen(0,HOST,()=>{appOrigin='http://'+HOST+':'+server.address().port;resolve()})})}
 async function createWindow(){mainWindow=new BrowserWindow({width:1440,height:940,minWidth:900,minHeight:640,title:'AURA AI',backgroundColor:'#10131d',autoHideMenuBar:true,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webviewTag:false,devTools:!app.isPackaged}});mainWindow.webContents.setWindowOpenHandler(({url})=>{try{const u=new URL(url);if(['https:','http:'].includes(u.protocol))shell.openExternal(u.href)}catch{}return{action:'deny'}});mainWindow.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith(appOrigin+'/'))e.preventDefault()});await mainWindow.loadURL(appOrigin+'/');mainWindow.on('closed',()=>mainWindow=null)}
 app.whenReady().then(async()=>{try{await startServer();await createWindow()}catch(e){await dialog.showMessageBox({type:'error',title:'AURA AI no pudo iniciar',message:'No se pudo iniciar el servidor local.',detail:e.message});app.quit()}});
 app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0&&server)createWindow()});app.on('before-quit',()=>{if(server)server.close()});app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit()});
