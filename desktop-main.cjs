@@ -6,7 +6,7 @@ const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=u
 let server,mainWindow,appOrigin,setupChild=null;
 const setupDir=app.getPath('userData'),setupStateFile=path.join(setupDir,'engine-setup-state.json'),setupLogFile=path.join(setupDir,'engine-setup.log');
 function getSetupState(){try{return JSON.parse(fs.readFileSync(setupStateFile,'utf8'))}catch{return{state:'idle',message:'Preparación no iniciada.'}}}
-function startOllamaSetup(){const current=getSetupState();if(current.state==='running')return{started:true,message:'La preparación ya está en marcha.'};fs.mkdirSync(setupDir,{recursive:true});fs.writeFileSync(setupLogFile,'AURA AI - preparación del motor local\\r\\n');const script=String.raw`$ErrorActionPreference='Stop'
+function startOllamaSetup(){const current=getSetupState();if(current.state==='running')return{started:true,message:'La preparación ya está en marcha.'};fs.mkdirSync(setupDir,{recursive:true});fs.writeFileSync(setupLogFile,'AURA AI - preparación del motor local\r\n');const script=String.raw`$ErrorActionPreference='Stop'
 $state=Join-Path $PSScriptRoot 'engine-setup-state.json'
 $log=Join-Path $PSScriptRoot 'engine-setup.log'
 function Set-State([string]$s,[string]$m){@{state=$s;message=$m;updatedAt=(Get-Date).ToString('o')}|ConvertTo-Json|Set-Content -Encoding UTF8 $state}
