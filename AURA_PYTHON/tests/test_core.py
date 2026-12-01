@@ -78,7 +78,7 @@ class AgentTests(unittest.TestCase):
         })}}]}
         with tempfile.TemporaryDirectory() as directory:
             with patch.dict(os.environ, {"AURA_AGENT_WORKSPACE": directory}), patch("aura_ai.agent.chat", side_effect=[first, second]):
-            result = run_agent("Crea un archivo de prueba", max_steps=3)
-            self.assertEqual(result["status"], "completed")
-            self.assertTrue(os.path.isfile(os.path.join(directory, "answer.txt")))
-            self.assertEqual(len(result["steps"]), 1)
+                result = run_agent("Crea un archivo de prueba", max_steps=3)
+                self.assertEqual(result["status"], "completed")
+                self.assertTrue(os.path.isfile(os.path.join(directory, "answer.txt")))
+                self.assertEqual(len(result["steps"]), 1)
