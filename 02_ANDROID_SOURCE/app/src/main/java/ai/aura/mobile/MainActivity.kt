@@ -48,6 +48,7 @@ class MainActivity : Activity() {
     private lateinit var memoryView: TextView
     private val memories = JSONArray()
     private var localUpdatedAt = 0L
+    @Volatile private var syncInProgress = false
     private val syncHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val syncLoop = object : Runnable { override fun run() { syncConversation(); syncHandler.postDelayed(this, 15000) } }
     private val prefs by lazy { getSharedPreferences("aura_chat", MODE_PRIVATE) }
@@ -495,6 +496,8 @@ class MainActivity : Activity() {
         val code = syncCode.text.toString().trim()
         if (base.isBlank() || code.isBlank()) { if (showResult) status.text = "Completa una sola vez la dirección y el código de AURA en Windows. Después se sincronizará automáticamente."; return }
         prefs.edit().putString("sync_address", base).putString("sync_code", code).apply()
+        if (syncInProgress) return
+        syncInProgress = true
         io.execute {
             try {
                 fun request(method: String, payload: JSONObject? = null): JSONObject {
@@ -538,6 +541,7 @@ class MainActivity : Activity() {
                     runOnUiThread { status.text = "Memoria compartida sincronizada con tu PC." }
                 } else if (showResult) runOnUiThread { status.text = "AURA PC y Android ya están sincronizados." }
             } catch (e: Exception) { runOnUiThread { status.text = "Sincronización automática: esperando conexión (${e.message}). Se volverá a intentar." } }
+            finally { syncInProgress = false }
         }
     }
 
