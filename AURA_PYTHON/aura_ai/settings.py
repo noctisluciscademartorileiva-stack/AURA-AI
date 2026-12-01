@@ -58,9 +58,11 @@ def save_limits(values):
     temporary.replace(path)
     return clean
 
-def _number(text):
-    match = re.search(r"\d+", text)
-    return int(match.group()) if match else None
+def _number_before(text, pattern):
+    match = re.search(r"(\d[\d.,]*)\s*" + pattern, text)
+    if not match:
+        return None
+    return int(re.sub(r"[.,]", "", match.group(1)))
 
 def apply_chat_command(command):
     """Apply only explicit resource-setting intents. Return None for ordinary chat."""
@@ -95,7 +97,9 @@ def apply_chat_command(command):
     ]
     for pattern, key in mappings:
         if re.search(pattern, q):
-            number = _number(q)
+            number = _number_before(q, pattern)
+            if number is None and key == "AURA_MAX_TOKENS":
+                number = _number_before(q, r"(?:tokens|fichas)")
             if number is not None:
                 values = dict(current)
                 values[key] = number
