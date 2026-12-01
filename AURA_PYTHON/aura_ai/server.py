@@ -14,6 +14,7 @@ from .AURA_EVALUATION import EVALUATION
 from .AURA_KNOWLEDGE_GRAPH import GRAPH
 from .AURA_MULTIMODAL import MULTIMODAL
 from .adult_mode import adult_mode_prompt, require_adult_confirmation
+from .identity import AURA_IDENTITY_PROMPT
 from pathlib import Path
 import re
 
@@ -137,10 +138,10 @@ class Handler(BaseHTTPRequestHandler):
                 local_only = bool(data.get("local_files_only", True))
                 if self.path == "/v1/images/generations":
                     output = media_root / (output_name + ".png")
-                    result = MULTIMODAL.generate_image(model, prompt + "\\nNon-explicit, safe-for-work visual content.", output, local_only)
+                    result = MULTIMODAL.generate_image(model, prompt + "\nNon-explicit, safe-for-work visual content.", output, local_only)
                 else:
                     output = media_root / (output_name + ".mp4")
-                    result = MULTIMODAL.generate_video(model, prompt + "\\nNon-explicit visual content; no sexual nudity.", output,
+                    result = MULTIMODAL.generate_video(model, prompt + "\nNon-explicit visual content; no sexual nudity.", output,
                                                        int(data.get("fps", 8)), local_only)
                 return self._json(200, {"created": True, "modality": "image" if output.suffix == ".png" else "video",
                                         "result": result, "note": "Generation ran locally using the selected model; hardware, model compatibility and model license apply."})
@@ -159,7 +160,7 @@ class Handler(BaseHTTPRequestHandler):
                     require_adult_confirmation(data.get("age_confirmed") is True)
                 system_prompt = AURA_IDENTITY_PROMPT
                 if adult_enabled:
-                    system_prompt += "\\n" + adult_mode_prompt()
+                    system_prompt += "\n" + adult_mode_prompt()
                 messages = [{"role": "system", "content": system_prompt}] + messages
                 if data.get("stream") is True:
                     self.send_response(200)
