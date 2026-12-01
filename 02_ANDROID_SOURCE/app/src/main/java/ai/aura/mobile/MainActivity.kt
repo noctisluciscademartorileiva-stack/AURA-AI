@@ -90,7 +90,7 @@ class MainActivity : Activity() {
         root.addView(label("Tres modos de AURA", 14f))
         val modeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         modeRow.addView(button("Companion") { activeMode = "companion"; status.text = "Modo Companion: conversación y memoria." }, weightWrap())
-        modeRow.addView(button("Buscador") { activeMode = "search"; status.text = "Buscador: al enviar, se abrirá una búsqueda web en tu navegador." }, weightWrap())
+        modeRow.addView(button("Buscador") { activeMode = "search"; status.text = "Buscador AURA: busca fuentes y sintetiza los resultados con el motor conectado." }, weightWrap())
         modeRow.addView(button("Crear apps") { activeMode = "creator"; status.text = "Creador de apps: describe lo que quieres construir." }, weightWrap())
         root.addView(modeRow)
 
@@ -623,12 +623,33 @@ class MainActivity : Activity() {
         if (code !in 200..299) throw IllegalStateException(data.optString("error", "Error de búsqueda"))
         val results = data.optJSONArray("results") ?: JSONArray()
         if (results.length() == 0) return "No encontré resultados para: " + query
-        val lines = mutableListOf<String>()
-        for (i in 0 until results.length()) {
+        val sources = mutableListOf<String>()
+        for (i in 0 until minOf(results.length(), 12)) {
             val item = results.getJSONObject(i)
-            lines.add("${i + 1}. ${item.optString("title")}\n${item.optString("url")}\n${item.optString("snippet")}")
+            sources.add("[${i + 1}] ${item.optString("title")}\nURL: ${item.optString("url")}\nFragmento: ${item.optString("snippet").take(1800)}")
         }
-        return "Resultados para: ${query}\n\n" + lines.joinToString("\n\n")
+        val sourceText = sources.joinToString("\n\n").take(20000)
+        val chat = (URL("http://127.0.0.1:8765/v1/chat/completions").openConnection() as HttpURLConnection)
+        chat.requestMethod = "POST"; chat.connectTimeout = 10000; chat.readTimeout = 180000
+        chat.doOutput = true; chat.setRequestProperty("Content-Type", "application/json")
+        val messages = JSONArray()
+            .put(JSONObject().put("role", "system").put("content", "Eres el módulo de investigación de AURA AI. Responde en español. Usa únicamente los fragmentos y enlaces proporcionados. Distingue hechos, inferencias y datos no verificados. Cita las afirmaciones con [n]. No inventes contenido de páginas que no has leído. Si las fuentes son insuficientes o discrepan, dilo claramente."))
+            .put(JSONObject().put("role", "user").put("content", "Investiga: " + query + "\n\nFuentes encontradas:\n" + sourceText))
+        val chatPayload = JSONObject().put("model", model.text.toString().trim().ifBlank { "auto" })
+            .put("messages", messages).put("temperature", 0.2)
+            .put("max_tokens", maxOutputTokensField.text.toString().toIntOrNull()?.coerceIn(256, 8192) ?: 2048)
+        return try {
+            chat.outputStream.use { it.write(chatPayload.toString().toByteArray(Charsets.UTF_8)) }
+            val chatCode = chat.responseCode
+            val chatStream = if (chatCode in 200..299) chat.inputStream else chat.errorStream
+            val answer = JSONObject(chatStream.bufferedReader().use { it.readText() })
+            if (chatCode !in 200..299) throw IllegalStateException(answer.optString("error", "El motor no pudo analizar las fuentes"))
+            val summary = answer.optJSONArray("choices")?.optJSONObject(0)?.optJSONObject("message")?.optString("content").orEmpty()
+            if (summary.isBlank()) throw IllegalStateException("El motor no devolvió un análisis.")
+            "Análisis de AURA para: " + query + "\n\n" + summary + "\n\nFuentes consultadas (fragmentos, no páginas completas):\n" + sources.joinToString("\n\n")
+        } catch (e: Exception) {
+            "Encontré fuentes, pero no pude sintetizarlas con el motor conectado: ${e.message}\n\nResultados:\n" + sources.joinToString("\n\n")
+        } finally { chat.disconnect() }
     }
 
     private fun sharedAgentMemory(): JSONArray {
