@@ -1,0 +1,176 @@
+package ai.aura.mobile
+
+import android.app.Activity
+import android.os.Bundle
+import android.content.Intent
+import android.graphics.Typeface
+import android.net.Uri
+import android.view.Gravity
+import android.view.View
+import android.view.ViewGroup
+import android.widget.*
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.util.concurrent.Executors
+
+class MainActivity : Activity() {
+    private external fun nativeRuntimeVersion(): String
+    private external fun nativeValidateGguf(header: ByteArray): Boolean
+    private val io = Executors.newSingleThreadExecutor()
+    private lateinit var status: TextView
+    private lateinit var endpoint: EditText
+    private lateinit var model: EditText
+    private lateinit var messages: LinearLayout
+    private lateinit var input: EditText
+    private var ggufName = "Ningún GGUF seleccionado"
+    private val candidates = listOf(8080, 1234, 11434, 4891, 1337, 5001)
+
+    companion object { private const val PICK_GGUF = 41 }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        System.loadLibrary("aura_native")
+        buildUi()
+        status.text = "AURA lista · " + nativeRuntimeVersion()
+        autoConnect()
+    }
+
+    private fun buildUi() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(18, 18, 18, 18)
+            setBackgroundColor(0xFF10131D.toInt())
+        }
+        fun label(text: String, size: Float = 16f): TextView = TextView(this).apply {
+            this.text = text; textSize = size; setTextColor(0xFFF2F3FA.toInt())
+        }
+        val title = label("AURA AI", 27f).apply { typeface = Typeface.DEFAULT_BOLD }
+        root.addView(title)
+        root.addView(label("Companion · Motores locales · GGUF", 14f))
+        status = label("Detectando motores…", 13f)
+        root.addView(status)
+        endpoint = EditText(this).apply {
+            setSingleLine(); setText("http://127.0.0.1:8080"); hint = "URL del motor OpenAI-compatible"
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt())
+        }
+        root.addView(endpoint, matchWrap())
+        model = EditText(this).apply {
+            setSingleLine(); setText("local-model"); hint = "Nombre del modelo"
+            setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt())
+        }
+        root.addView(model, matchWrap())
+        val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        actions.addView(button("Conectar") { autoConnect() }, weightWrap())
+        actions.addView(button("Elegir GGUF") { pickGguf() }, weightWrap())
+        root.addView(actions)
+        root.addView(label(ggufName, 12f))
+        val scroll = ScrollView(this)
+        messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4, 12, 4, 12) }
+        scroll.addView(messages)
+        root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
+        input = EditText(this).apply {
+            hint = "Escribe a AURA…"; setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt())
+        }
+        val send = button("Enviar") { sendMessage() }
+        root.addView(input, matchWrap())
+        root.addView(send, matchWrap())
+        setContentView(root)
+        addMessage("AURA", "Hola. Puedo conectarme a un motor local compatible. Seleccionar un GGUF comprueba el archivo; la inferencia GGUF integrada directamente en el teléfono todavía está en desarrollo.")
+    }
+
+    private fun matchWrap() = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT)
+    private fun weightWrap() = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+    private fun button(text: String, action: () -> Unit) = Button(this).apply { this.text = text; setOnClickListener { action() } }
+
+    private fun addMessage(who: String, text: String) {
+        val v = TextView(this).apply {
+            this.text = "$who: $text"; textSize = 15f; setTextColor(0xFFF2F3FA.toInt())
+            setPadding(8, 8, 8, 8)
+        }
+        messages.addView(v)
+    }
+
+    private fun autoConnect() {
+        status.text = "Buscando motores locales…"
+        io.execute {
+            var found: Pair<Int, String>? = null
+            for (port in candidates) {
+                try {
+                    val conn = (URL("http://127.0.0.1:$port/v1/models").openConnection() as HttpURLConnection)
+                    conn.connectTimeout = 900; conn.readTimeout = 900
+                    if (conn.responseCode in 200..299) {
+                        val json = JSONObject(conn.inputStream.bufferedReader().use { it.readText() })
+                        val data = json.optJSONArray("data") ?: JSONArray()
+                        val name = if (data.length() > 0) data.getJSONObject(0).optString("id", "local-model") else "local-model"
+                        conn.disconnect(); found = port to name; break
+                    }
+                    conn.disconnect()
+                } catch (_: Exception) {}
+            }
+            runOnUiThread {
+                if (found != null) {
+                    endpoint.setText("http://127.0.0.1:${found.first}")
+                    model.setText(found.second)
+                    status.text = "Conectado · puerto ${found.first}"
+                } else status.text = "No se encontró motor local. Inicia llama-server, LM Studio u Ollama y vuelve a conectar."
+            }
+        }
+    }
+
+    private fun pickGguf() {
+        val i = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE); type = "*/*"
+        }
+        startActivityForResult(i, PICK_GGUF)
+    }
+
+    @Deprecated("Deprecated Android callback retained for broad API compatibility")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != PICK_GGUF || resultCode != RESULT_OK) return
+        val uri: Uri = data?.data ?: return
+        io.execute {
+            val valid = try {
+                contentResolver.openInputStream(uri)?.use { stream ->
+                    val header = ByteArray(4); val n = stream.read(header)
+                    n == 4 && nativeValidateGguf(header)
+                } ?: false
+            } catch (_: Exception) { false }
+            runOnUiThread {
+                ggufName = if (valid) "GGUF válido: ${uri.lastPathSegment ?: "modelo seleccionado"}" else "Archivo inválido: no se reconoce la cabecera GGUF"
+                (messages.parent as? View)?.let { }
+                status.text = ggufName
+            }
+        }
+    }
+
+    private fun sendMessage() {
+        val prompt = input.text.toString().trim()
+        if (prompt.isEmpty()) return
+        input.setText("")
+        addMessage("Tú", prompt)
+        val base = endpoint.text.toString().trim().trimEnd('/')
+        val selectedModel = model.text.toString().trim().ifEmpty { "local-model" }
+        status.text = "AURA está pensando…"
+        io.execute {
+            val answer = try {
+                val conn = (URL("$base/v1/chat/completions").openConnection() as HttpURLConnection)
+                conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
+                conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
+                val payload = JSONObject().put("model", selectedModel)
+                    .put("messages", JSONArray().put(JSONObject().put("role", "user").put("content", prompt)))
+                    .put("temperature", 0.7).put("max_tokens", 512)
+                conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
+                val body = stream.bufferedReader().use { it.readText() }
+                if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP ${conn.responseCode}: $body")
+                JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "Sin respuesta")
+            } catch (e: Exception) { "No pude conectar con el motor: ${e.message}" }
+            runOnUiThread { addMessage("AURA", answer); status.text = "Listo" }
+        }
+    }
+
+    override fun onDestroy() { io.shutdownNow(); super.onDestroy() }
+}
