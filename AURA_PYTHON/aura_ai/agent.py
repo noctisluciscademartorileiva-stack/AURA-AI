@@ -82,7 +82,7 @@ def _tool(name, args):
         script = workspace_path() / ".aura_run_task.py"
         package_dir = workspace_path() / ".aura" / "python_packages"
         package_dir.mkdir(parents=True, exist_ok=True)
-        script.write_text("import sys\\nsys.path.insert(0, " + repr(str(package_dir)) + ")\\n" + code, encoding="utf-8")
+        script.write_text("import sys\nsys.path.insert(0, " + repr(str(package_dir)) + ")\n" + code, encoding="utf-8")
         try:
             result = subprocess.run(
                 [sys.executable, "-I", str(script)],
