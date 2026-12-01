@@ -19,6 +19,9 @@ import java.util.concurrent.Executors
 
 class MainActivity : Activity() {
     private external fun nativeRuntimeVersion(): String
+    private external fun nativeLoadModel(path: String): String
+    private external fun nativeGenerate(prompt: String): String
+    private var nativeModelReady = false
     private external fun nativeValidateGguf(header: ByteArray): Boolean
     private val io = Executors.newSingleThreadExecutor()
     private lateinit var status: TextView
@@ -53,6 +56,8 @@ class MainActivity : Activity() {
         if (history.length() == 0) addMessage("AURA", "Hola. Soy AURA AI. Puedes importar una conversación compartida o conectarte a un motor compatible.")
         autoConnect()
         syncHandler.postDelayed(syncLoop, 15000)
+        val savedModel = prefs.getString("gguf_path", null)
+        if (savedModel != null && java.io.File(savedModel).exists()) io.execute {\n            val result = nativeLoadModel(savedModel)\n            nativeModelReady = result == "OK"\n            runOnUiThread { status.text = if (nativeModelReady) "Motor GGUF local cargado." else result }\n        }
     }
 
     private fun buildUi() {
@@ -338,15 +343,23 @@ class MainActivity : Activity() {
         }
         if (requestCode != PICK_GGUF) return
         io.execute {
-            val valid = try {
-                contentResolver.openInputStream(uri)?.use { stream ->
+            try {
+                val valid = contentResolver.openInputStream(uri)?.use { stream ->
                     val header = ByteArray(4); val n = stream.read(header)
                     n == 4 && nativeValidateGguf(header)
                 } ?: false
-            } catch (_: Exception) { false }
-            runOnUiThread {
-                ggufName = if (valid) "GGUF válido: ${uri.lastPathSegment ?: "modelo seleccionado"}" else "Archivo inválido: no se reconoce la cabecera GGUF"
-                status.text = ggufName
+                if (!valid) throw IllegalArgumentException("Archivo inválido: no se reconoce la cabecera GGUF")
+                val modelFile = java.io.File(filesDir, "aura-model.gguf")
+                contentResolver.openInputStream(uri)?.use { input ->
+                    modelFile.outputStream().use { output -> input.copyTo(output) }
+                } ?: throw IllegalArgumentException("No se pudo copiar el GGUF al almacenamiento privado")
+                val result = nativeLoadModel(modelFile.absolutePath)
+                nativeModelReady = result == "OK"
+                if (!nativeModelReady) throw IllegalStateException(result)
+                prefs.edit().putString("gguf_path", modelFile.absolutePath).apply()
+                runOnUiThread { ggufName = "GGUF cargado: ${uri.lastPathSegment ?: "modelo local"}"; status.text = "Motor GGUF nativo listo para responder." }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "No se pudo cargar GGUF: ${e.message}" }
             }
         }
     }
@@ -413,6 +426,17 @@ class MainActivity : Activity() {
         status.text = "AURA está pensando…"
         io.execute {
             val answer = try {
+                val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\\n") { "- " + it }
+                val systemText = "Eres AURA AI. Responde en español, usa el historial y los recuerdos útiles.\\n" + memoryContext
+                val localPrompt = buildString {
+                    append("System: ").append(systemText).append("\\n")
+                    for (i in 0 until history.length()) {
+                        val item = history.optJSONObject(i) ?: continue
+                        append(if (item.optString("role") == "user") "User: " else "Assistant: ").append(item.optString("content")).append("\\n")
+                    }
+                    append("Assistant:")
+                }
+                if (nativeModelReady) nativeGenerate(localPrompt) else {
                 val conn = (URL("$base/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
                 conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
@@ -428,6 +452,7 @@ class MainActivity : Activity() {
                 val body = stream.bufferedReader().use { it.readText() }
                 if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP ${conn.responseCode}: $body")
                 JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "Sin respuesta")
+                }
             } catch (e: Exception) { "No pude conectar con el motor: ${e.message}" }
             runOnUiThread { addMessage("AURA", answer); status.text = "Listo"; sendButton.isEnabled = true }
         }

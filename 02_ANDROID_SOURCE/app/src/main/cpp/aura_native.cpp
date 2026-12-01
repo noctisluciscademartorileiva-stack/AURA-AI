@@ -1,9 +1,17 @@
 #include <jni.h>
-#include <cstdint>
+#include "llama.h"
+#include <algorithm>
+#include <mutex>
+#include <string>
+#include <vector>
+
+static std::mutex g_mutex;
+static llama_model * g_model = nullptr;
+static bool g_backend_ready = false;
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_ai_aura_mobile_MainActivity_nativeRuntimeVersion(JNIEnv* env, jobject) {
-    return env->NewStringUTF("llama.cpp linked · GGUF inference integration in progress");
+    return env->NewStringUTF("llama.cpp v1.1.0 · motor GGUF nativo");
 }
 
 extern "C" JNIEXPORT jboolean JNICALL
@@ -12,4 +20,82 @@ Java_ai_aura_mobile_MainActivity_nativeValidateGguf(JNIEnv* env, jobject, jbyteA
     jbyte bytes[4];
     env->GetByteArrayRegion(header, 0, 4, bytes);
     return (bytes[0] == 'G' && bytes[1] == 'G' && bytes[2] == 'U' && bytes[3] == 'F') ? JNI_TRUE : JNI_FALSE;
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_ai_aura_mobile_MainActivity_nativeLoadModel(JNIEnv* env, jobject, jstring path) {
+    const char * model_path = env->GetStringUTFChars(path, nullptr);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_backend_ready) { llama_backend_init(); g_backend_ready = true; }
+    if (g_model) { llama_model_free(g_model); g_model = nullptr; }
+    llama_model_params params = llama_model_default_params();
+    params.n_gpu_layers = 0;
+    g_model = llama_model_load_from_file(model_path, params);
+    env->ReleaseStringUTFChars(path, model_path);
+    if (!g_model) return env->NewStringUTF("No se pudo cargar el modelo. Comprueba el espacio disponible y que el GGUF sea compatible.");
+    return env->NewStringUTF("OK");
+}
+
+extern "C" JNIEXPORT jstring JNICALL
+Java_ai_aura_mobile_MainActivity_nativeGenerate(JNIEnv* env, jobject, jstring prompt_value) {
+    const char * prompt_chars = env->GetStringUTFChars(prompt_value, nullptr);
+    const std::string prompt(prompt_chars ? prompt_chars : "");
+    env->ReleaseStringUTFChars(prompt_value, prompt_chars);
+    std::lock_guard<std::mutex> lock(g_mutex);
+    if (!g_model) return env->NewStringUTF("No hay un modelo GGUF cargado.");
+    const llama_vocab * vocab = llama_model_get_vocab(g_model);
+    const int32_t needed = -llama_tokenize(vocab, prompt.c_str(), (int32_t) prompt.size(), nullptr, 0, true, true);
+    if (needed <= 0 || needed > 1024) return env->NewStringUTF("El mensaje es demasiado largo para el motor local (máximo aproximado: 1024 tokens).");
+    std::vector<llama_token> tokens((size_t) needed);
+    if (llama_tokenize(vocab, prompt.c_str(), (int32_t) prompt.size(), tokens.data(), needed, true, true) < 0)
+        return env->NewStringUTF("No se pudo tokenizar el mensaje.");
+    llama_context_params cp = llama_context_default_params();
+    cp.n_ctx = (uint32_t) std::min(1536, needed + 256);
+    cp.n_batch = (uint32_t) needed;
+    cp.n_ubatch = (uint32_t) std::min(needed, 256);
+    cp.n_threads = std::max(2, (int) std::thread::hardware_concurrency() / 2);
+    cp.n_threads_batch = cp.n_threads;
+    llama_context * ctx = llama_init_from_model(g_model, cp);
+    if (!ctx) return env->NewStringUTF("No se pudo reservar memoria para el contexto. Prueba un GGUF más pequeño.");
+    llama_sampler * sampler = llama_sampler_chain_init(llama_sampler_chain_default_params());
+    llama_sampler_chain_add(sampler, llama_sampler_init_top_k(40));
+    llama_sampler_chain_add(sampler, llama_sampler_init_top_p(0.9f, 1));
+    llama_sampler_chain_add(sampler, llama_sampler_init_temp(0.7f));
+    llama_sampler_chain_add(sampler, llama_sampler_init_dist(LLAMA_DEFAULT_SEED));
+    llama_batch_ext * batch = llama_batch_ext_init(ctx);
+    bool ok = batch != nullptr;
+    if (ok) {
+        for (int32_t i = 0; i < needed; ++i) {
+            const int32_t idx = llama_batch_ext_add_token(batch, 0, tokens[(size_t) i]);
+            if (idx < 0) { ok = false; break; }
+            const llama_pos pos = i;
+            llama_batch_ext_set_pos(batch, idx, &pos);
+        }
+        if (ok) llama_batch_ext_set_output_logits(batch, needed - 1, true);
+        if (ok && llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch) != 0) ok = false;
+    }
+    std::string output;
+    if (ok) {
+        for (int pos = needed; pos < needed + 256; ++pos) {
+            const llama_token token = llama_sampler_sample(sampler, ctx, -1);
+            llama_sampler_accept(sampler, token);
+            if (llama_vocab_is_eog(vocab, token)) break;
+            char piece[512];
+            const int32_t n = llama_token_to_piece(vocab, token, piece, sizeof(piece), 0, true);
+            if (n < 0) break;
+            output.append(piece, (size_t) n);
+            llama_batch_ext_clear(batch);
+            const int32_t idx = llama_batch_ext_add_token(batch, 0, token);
+            if (idx < 0) break;
+            const llama_pos next_pos = pos;
+            llama_batch_ext_set_pos(batch, idx, &next_pos);
+            llama_batch_ext_set_output_logits(batch, idx, true);
+            if (llama_process(ctx, LLAMA_PROCESS_TYPE_DECODE, batch) != 0) break;
+        }
+    }
+    if (batch) llama_batch_ext_free(batch);
+    llama_sampler_free(sampler);
+    llama_free(ctx);
+    if (!ok) return env->NewStringUTF("Falló la evaluación del modelo GGUF.");
+    return env->NewStringUTF(output.c_str());
 }
