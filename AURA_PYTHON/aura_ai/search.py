@@ -113,6 +113,6 @@ def search(query, pages=1, per_page=20):
                 break
     return {"query": query, "results": found, "pages_requested": pages,
             "providers": [p[0] for p in providers], "errors": errors,
-            "limits": {"max_pages": _limit("AURA_MAX_SEARCH_PAGES"),
+            "search_mode": "unlimited" if all(_limit(k) == 0 for k in ("AURA_MAX_SEARCH_PAGES", "AURA_MAX_RESULTS_PER_PAGE", "AURA_MAX_RESPONSE_BYTES", "AURA_MAX_QUERY_CHARS")) else "custom",\n            "limits": {"max_pages": _limit("AURA_MAX_SEARCH_PAGES"),
                        "max_results_per_page": _limit("AURA_MAX_RESULTS_PER_PAGE"),
                        "max_response_bytes": _limit("AURA_MAX_RESPONSE_BYTES")}}
