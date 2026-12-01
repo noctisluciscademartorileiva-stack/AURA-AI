@@ -1,0 +1,60 @@
+{
+  "schema": "aura-model-catalog-v1",
+  "updatedAt": "2026-12-01",
+  "notice": "Licenses are recorded per model repository. Check the exact model revision, model card, weights, code, datasets and downstream terms before use or redistribution. Hardware estimates are qualitative; test on the target device.",
+  "models": [
+    {
+      "id": "qwen2.5-1.5b-instruct",
+      "name": "Qwen2.5 1.5B Instruct",
+      "area": "chat",
+      "format": [
+        "Transformers",
+        "GGUF conversion/community builds"
+      ],
+      "license": "Apache-2.0",
+      "weights": "Available",
+      "platforms": [
+        "Windows",
+        "Android (GGUF with llama.cpp; device testing required)"
+      ],
+      "hardware": "Candidate for low-resource local chat; actual RAM/speed depend on quantization and device.",
+      "url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct",
+      "ggufUrl": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF",
+      "status": "candidate"
+    },
+    {
+      "id": "flux-1-schnell",
+      "name": "FLUX.1 [schnell]",
+      "area": "image",
+      "format": [
+        "Diffusers",
+        "Safetensors"
+      ],
+      "license": "Apache-2.0",
+      "weights": "Available",
+      "platforms": [
+        "Windows/Linux desktop with capable GPU"
+      ],
+      "hardware": "12B parameters; not a practical default for a Redmi phone. Requires substantial memory.",
+      "url": "https://huggingface.co/black-forest-labs/FLUX.1-schnell",
+      "status": "catalog only; not integrated"
+    },
+    {
+      "id": "cogvideox-2b",
+      "name": "CogVideoX-2B",
+      "area": "video",
+      "format": [
+        "Diffusers",
+        "Safetensors"
+      ],
+      "license": "Apache-2.0",
+      "weights": "Available",
+      "platforms": [
+        "Desktop GPU environment"
+      ],
+      "hardware": "Large model package (repository reports about 13.8 GB); substantial GPU memory and storage required.",
+      "url": "https://huggingface.co/zai-org/CogVideoX-2b",
+      "status": "catalog only; not integrated"
+    }
+  ]
+}

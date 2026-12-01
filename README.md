@@ -17,7 +17,7 @@ La licencia MIT se aplica solo a los materiales que el proyecto tiene derecho a 
 - Valida rutas, tamaño y bloquea ejecutables y scripts de instalación.
 - Guardar archivos no ejecuta ni compila el código generado.
 
-## Estado actual
+## Catálogo de modelos\n\nEl catálogo de candidatos está en `03_WINDOWS_DESKTOP/models-catalog.json` y se muestra en la sección Motores. Incluye enlaces a las fichas oficiales y licencia declarada; no descarga ni activa modelos automáticamente. Verifica siempre la revisión exacta y sus condiciones.\n\n## Estado actual
 
 - Buscador abre DuckDuckGo; todavía no sintetiza fuentes dentro de AURA.
 - Companion usa motores locales compatibles y contexto de memoria local.
