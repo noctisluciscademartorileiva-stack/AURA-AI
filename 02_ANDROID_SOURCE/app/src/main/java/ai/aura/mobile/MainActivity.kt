@@ -223,7 +223,7 @@ class MainActivity : Activity() {
             for (i in 0 until saved.length()) {
                 val item = saved.optJSONObject(i) ?: continue
                 val value = item.optString("text").trim()
-                if (value.isNotEmpty() && value.length <= 5000) memories.put(JSONObject().put("text", value).put("createdAt", item.optString("createdAt", "")))
+                if (value.isNotEmpty() && value.length <= 5000) memories.put(JSONObject().put("text", value).put("createdAt", item.optString("createdAt", "")).apply { if (item.optString("deletedAt").isNotBlank()) put("deletedAt", item.optString("deletedAt")) })
             }
         } catch (_: Exception) {}
         renderMemories()
