@@ -2,6 +2,8 @@ package ai.aura.mobile
 
 import android.app.Activity
 import android.os.Bundle
+import android.text.Editable
+import android.text.TextWatcher
 import android.content.Intent
 import android.graphics.Typeface
 import android.net.Uri
@@ -83,9 +85,23 @@ class MainActivity : Activity() {
         root.addView(label("Sincronización con tu PC (misma Wi-Fi)", 13f))
         syncAddress = EditText(this).apply { setSingleLine(); hint = "http://IP-DE-TU-PC:47832"; setText(prefs.getString("sync_address", "")); setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt()) }
         root.addView(syncAddress, matchWrap())
+        syncAddress.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                prefs.edit().putString("sync_address", s?.toString()?.trim() ?: "").apply()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
         syncCode = EditText(this).apply { setSingleLine(); hint = "Código mostrado en AURA para Windows"; setText(prefs.getString("sync_code", "")); setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt()) }
         root.addView(syncCode, matchWrap())
-        root.addView(button("Vincular / sincronizar ahora") { syncConversation(true) }, matchWrap())
+        syncCode.addTextChangedListener(object : TextWatcher {
+            override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) {}
+            override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) {
+                prefs.edit().putString("sync_code", s?.toString()?.trim() ?: "").apply()
+            }
+            override fun afterTextChanged(s: Editable?) {}
+        })
+        root.addView(label("Sincronización automática: al completar la dirección y el código, AURA se conecta sola. No necesitas pulsar ningún botón. Se reconecta periódicamente mientras ambas aplicaciones estén abiertas.", 12f))
         root.addView(label(ggufName, 12f))
         val scroll = ScrollView(this)
         messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4, 12, 4, 12) }
@@ -248,7 +264,7 @@ class MainActivity : Activity() {
     private fun syncConversation(showResult: Boolean = false) {
         val base = syncAddress.text.toString().trim().trimEnd("/")
         val code = syncCode.text.toString().trim()
-        if (base.isBlank() || code.isBlank()) { if (showResult) status.text = "Introduce la dirección y el código que muestra AURA en Windows."; return }
+        if (base.isBlank() || code.isBlank()) { if (showResult) status.text = "Completa una sola vez la dirección y el código de AURA en Windows. Después se sincronizará automáticamente."; return }
         prefs.edit().putString("sync_address", base).putString("sync_code", code).apply()
         io.execute {
             try {
@@ -287,7 +303,7 @@ class MainActivity : Activity() {
                         status.text = "Conversación recibida desde tu PC · sincronizada"
                     }
                 } else if (showResult) runOnUiThread { status.text = "AURA PC y Android ya están sincronizados." }
-            } catch (e: Exception) { if (showResult) runOnUiThread { status.text = "No se pudo sincronizar: ${e.message}. Comprueba Wi-Fi y firewall." } }
+            } catch (e: Exception) { runOnUiThread { status.text = "Sincronización automática: esperando conexión (${e.message}). Se volverá a intentar." } }
         }
     }
 
