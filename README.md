@@ -49,3 +49,24 @@ El proyecto Android está en `02_ANDROID_SOURCE/`. El flujo `Build Android APK` 
 - La sincronización PC–Android requiere que ambos equipos estén en la misma red y que las dos aplicaciones permanezcan abiertas. No es sincronización por Internet ni garantiza emparejamiento automático sin configuración inicial.
 - La sincronización LAN usa HTTP local: no expongas el puerto a Internet ni la uses en redes Wi-Fi no confiables.
 - Un APK de depuración generado por CI no equivale a una versión firmada para distribución.
+
+
+## Herramienta Python de auditoría del creador
+
+AURA incluye `tools/aura_project_audit.py`, una herramienta de análisis estático para revisar el JSON de proyectos que genera App Creator antes de exportarlos. Comprueba rutas relativas, traversal, nombres reservados, extensiones ejecutables, duplicados, límites de tamaño y patrones comunes de secretos. **No ejecuta el código generado** y sus avisos de secretos son heurísticos, no una garantía de detección.
+
+Ejecutar las pruebas desde la raíz del repositorio:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
+Auditar un proyecto exportado:
+
+```bash
+python tools/aura_project_audit.py proyecto.json
+```
+
+## Transparencia y apertura del proyecto
+
+El código fuente puede revisarse y las contribuciones pueden prepararse siguiendo el historial público de cambios. La licencia de distribución aún debe ser elegida por el titular del proyecto: hasta que se incorpore una licencia reconocida, no debe asumirse que terceros tienen permiso legal para redistribuir o publicar versiones modificadas. La apertura del código no elimina los requisitos de privacidad, seguridad, licencias de modelos ni leyes aplicables.
