@@ -93,7 +93,7 @@ function runDockerBuild(project){
  return new Promise((resolve,reject)=>{
   const workspace=fs.mkdtempSync(path.join(os.tmpdir(),'aura-build-'));
   const safeName=project.name.normalize('NFKD').replace(/[^a-zA-Z0-9_-]+/g,'-').replace(/^-+|-+$/g,'').slice(0,48)||'AURA-Proyecto';
-  let total=0;const fail=e=>{try{fs.rmSync(workspace,{recursive:true,force:true})}catch{};fail(e)};
+  let total=0;const fail=e=>{try{fs.rmSync(workspace,{recursive:true,force:true})}catch{};reject(e)};
   try{
    for(const f of project.files){
     const rel=f.path.replace(/\\/g,'/'),parts=rel.split('/');
@@ -119,23 +119,23 @@ function runDockerBuild(project){
    const append=b=>{logs+=b.toString();if(logs.length>120000)logs=logs.slice(-120000)};
    install.stdout.on('data',append);install.stderr.on('data',append);
    const timer=setTimeout(()=>{if(!settled){settled=true;install.kill();fail(Object.assign(Error('Tiempo máximo de instalación excedido.'),{logs:logs.slice(-12000)}))}},5*60*1000);
-   install.on('error',e=>{if(settled)return;settled=true;clearTimeout(timer);reject(Object.assign(Error('No se pudo iniciar Docker. Instala y abre Docker Desktop: '+e.message),{logs}))});
+   install.on('error',e=>{if(settled)return;settled=true;clearTimeout(timer);fail(Object.assign(Error('No se pudo iniciar Docker. Instala y abre Docker Desktop: '+e.message),{logs}))});
    install.on('close',code=>{
-    if(settled)return;clearTimeout(timer);if(code!==0){settled=true;return reject(Object.assign(Error('La instalación de dependencias falló (código '+code+').'),{logs:logs.slice(-12000)}))}
+    if(settled)return;clearTimeout(timer);if(code!==0){settled=true;return fail(Object.assign(Error('La instalación de dependencias falló (código '+code+').'),{logs:logs.slice(-12000)}))}
     const command='npm run build'+(pkg.scripts.test?' && npm test --if-present':'');
     const buildArgs=['run','--rm','--init','--network=none','--memory=2g','--cpus=2','--pids-limit=128','--cap-drop=ALL','--security-opt=no-new-privileges','--read-only','--tmpfs','/tmp:rw,noexec,nosuid,size=256m','--mount','type=bind,source='+workspace+',target=/workspace','-w','/workspace','node:22-alpine','sh','-lc',command];
     const child=spawn('docker',buildArgs,{windowsHide:true,stdio:['ignore','pipe','pipe']});
     child.stdout.on('data',append);child.stderr.on('data',append);
-    const buildTimer=setTimeout(()=>{if(!settled){settled=true;child.kill();reject(Object.assign(Error('Tiempo máximo de compilación/pruebas excedido.'),{logs:logs.slice(-12000)}))}},10*60*1000);
-    child.on('error',e=>{if(settled)return;settled=true;clearTimeout(buildTimer);reject(Object.assign(Error('No se pudo ejecutar el contenedor de compilación: '+e.message),{logs}))});
+    const buildTimer=setTimeout(()=>{if(!settled){settled=true;child.kill();fail(Object.assign(Error('Tiempo máximo de compilación/pruebas excedido.'),{logs:logs.slice(-12000)}))}},10*60*1000);
+    child.on('error',e=>{if(settled)return;settled=true;clearTimeout(buildTimer);fail(Object.assign(Error('No se pudo ejecutar el contenedor de compilación: '+e.message),{logs}))});
     child.on('close',buildCode=>{
      if(settled)return;settled=true;clearTimeout(buildTimer);
-     if(buildCode!==0)return reject(Object.assign(Error('La compilación o las pruebas fallaron (código '+buildCode+').'),{logs:logs.slice(-12000)}));
-     const dist=path.join(workspace,'dist');if(!fs.existsSync(dist)||!fs.statSync(dist).isDirectory())return reject(Object.assign(Error('La compilación terminó, pero no creó la carpeta dist/.'),{logs:logs.slice(-12000)}));
-     try{fs.mkdirSync(destRoot,{recursive:true});fs.cpSync(dist,dest,{recursive:true,errorOnExist:true});try{fs.rmSync(workspace,{recursive:true,force:true})}catch{};resolve({directory:dest,logs:logs.slice(-12000),message:'Compilación y pruebas terminadas en contenedor Docker.'})}catch(e){reject(Object.assign(Error('No se pudieron guardar los artefactos: '+e.message),{logs:logs.slice(-12000)}))}
+     if(buildCode!==0)return fail(Object.assign(Error('La compilación o las pruebas fallaron (código '+buildCode+').'),{logs:logs.slice(-12000)}));
+     const dist=path.join(workspace,'dist');if(!fs.existsSync(dist)||!fs.statSync(dist).isDirectory())return fail(Object.assign(Error('La compilación terminó, pero no creó la carpeta dist/.'),{logs:logs.slice(-12000)}));
+     try{fs.mkdirSync(destRoot,{recursive:true});fs.cpSync(dist,dest,{recursive:true,errorOnExist:true});try{fs.rmSync(workspace,{recursive:true,force:true})}catch{};resolve({directory:dest,logs:logs.slice(-12000),message:'Compilación y pruebas terminadas en contenedor Docker.'})}catch(e){fail(Object.assign(Error('No se pudieron guardar los artefactos: '+e.message),{logs:logs.slice(-12000)}))}
     });
    });
-  }catch(e){reject(e)}
+  }catch(e){fail(e)}
  });
 }
 function buildProject(req,res){(async()=>{let project;try{
