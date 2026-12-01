@@ -1,0 +1,59 @@
+import os
+import unittest
+from unittest.mock import patch
+
+from aura_ai.base_model import AURABaseModel, MODEL_CARD
+from aura_ai.engine import AURAEngine
+
+
+class AURABaseModelTests(unittest.TestCase):
+    def test_model_card_is_transparent_about_weights(self):
+        self.assertEqual(MODEL_CARD["kind"], "orchestration-model")
+        self.assertFalse(MODEL_CARD["weights_included"])
+
+    def test_prepare_messages_adds_one_shared_system_identity(self):
+        model = AURABaseModel("AURA identity")
+        messages = model.prepare_messages([
+            {"role": "system", "content": "old system"},
+            {"role": "user", "content": "Hola"},
+        ])
+        self.assertEqual(messages[0]["role"], "system")
+        self.assertIn("AURA identity", messages[0]["content"])
+        self.assertEqual(sum(m["role"] == "system" for m in messages), 1)
+        self.assertEqual(messages[1]["content"], "Hola")
+
+    def test_prepare_messages_validates_input(self):
+        model = AURABaseModel("identity")
+        with self.assertRaises(ValueError):
+            model.prepare_messages([])
+        with self.assertRaises(ValueError):
+            model.prepare_messages([{"role": "unknown", "content": "x"}])
+
+
+class AURAEngineTests(unittest.TestCase):
+    def test_status_reports_configured_ollama_backend(self):
+        with patch.dict(os.environ, {
+            "AURA_OLLAMA_URL": "http://127.0.0.1:11434",
+            "AURA_OLLAMA_MODEL": "qwen2.5"
+        }, clear=True):
+            status = AURAEngine().status()
+        self.assertTrue(status["ready"])
+        self.assertEqual(status["backend"]["type"], "ollama")
+
+    def test_chat_routes_through_configured_provider(self):
+        engine = AURAEngine(AURABaseModel("identity"))
+        expected = {"choices": [{"message": {"content": "ok"}}]}
+        with patch("aura_ai.engine.providers.chat", return_value=expected) as call:
+            result = engine.chat([{"role": "user", "content": "hello"}], max_tokens=100)
+        self.assertEqual(result, expected)
+        self.assertIn("identity", call.call_args.args[0][0]["content"])
+
+    def test_streaming_routes_through_configured_provider(self):
+        engine = AURAEngine(AURABaseModel("identity"))
+        with patch("aura_ai.engine.providers.stream_chat", return_value=iter(["a", "b"])) as call:
+            self.assertEqual(list(engine.stream_chat([{"role": "user", "content": "hello"}])), ["a", "b"])
+        self.assertIn("identity", call.call_args.args[0][0]["content"])
+
+
+if __name__ == "__main__":
+    unittest.main()
