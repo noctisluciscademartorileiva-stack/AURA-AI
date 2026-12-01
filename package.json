@@ -1,7 +1,7 @@
 {
   "name": "aura-ai-desktop",
-  "version": "0.5.11",
-  "description": "AURA AI desktop with safe atomic project export and automatic local-engine reconnection.",
+  "version": "0.5.12",
+  "description": "AURA AI desktop with source research, shared memory and automatic local-engine reconnection.",
   "main": "desktop-main.cjs",
   "author": "AURA AI Project",
   "license": "MIT",
