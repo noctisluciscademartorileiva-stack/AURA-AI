@@ -22,6 +22,8 @@ class AuraLearning:
         result=ingest_text(text,source,domain)
         result["retrieval"]="AURA_MEMORY"
         return result
+    def semantic_search(self,query,model_path,limit=8):
+        return MEMORY.semantic_search(query,model_path,limit)
     def search_knowledge(self,query,limit=8,domain=None):
         return {"memories": MEMORY.search(query,limit,domain), "graph_nodes": GRAPH.search(query,limit)}
     def ingest_file(self,path,domain="general"): return ingest_file(path,domain)
