@@ -26,6 +26,15 @@ class AuraKnowledgeGraph:
                     raise ValueError("Both graph nodes must exist before adding a relation.")
             db.execute("INSERT OR REPLACE INTO edges VALUES(?,?,?,?,?)",(str(source_id),relation,str(target_id),str(source_ref)[:2000],time.time()))
         return {"source":source_id,"relation":relation,"target":target_id}
+    def search(self,query,limit=10):
+        terms=[x.strip() for x in str(query).split() if len(x.strip())>1][:10]
+        if not terms: return []
+        clauses=" OR ".join(["label LIKE ? OR id LIKE ?" for _ in terms])
+        params=[]
+        for term in terms: params.extend(["%"+term+"%","%"+term+"%"])
+        with self._db() as db:
+            rows=db.execute("SELECT id,label,kind,source FROM nodes WHERE "+clauses+" LIMIT ?",params+[max(1,min(int(limit),50))]).fetchall()
+        return [{"id":r[0],"label":r[1],"kind":r[2],"source":r[3]} for r in rows]
     def neighborhood(self,node_id,depth=1,limit=100):
         depth=max(1,min(int(depth),3)); limit=max(1,min(int(limit),500)); seen={str(node_id)}; frontier={str(node_id)}; edges=[]
         with self._db() as db:
