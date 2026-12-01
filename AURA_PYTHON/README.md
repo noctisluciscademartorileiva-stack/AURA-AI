@@ -143,3 +143,23 @@ Consulta [LEARNING_SYSTEM.md](LEARNING_SYSTEM.md) para ver los módulos de apren
 AURA no aplica cuotas por número de mensajes ni por número de sesiones. Si `max_tokens` se omite o se envía como `0`, el núcleo no impone un máximo de salida: para Ollama solicita `num_predict=-1` y para APIs OpenAI-compatible omite el campo `max_tokens`, dejando que el servidor/modelo aplique su propia configuración. Se puede seguir indicando un máximo explícito por solicitud. Un valor positivo en `AURA_MAX_TOKENS` activa voluntariamente un tope local.
 
 El entrenamiento Python ya no recorta por código el número de épocas, pasos de RL, tamaño de lote ni longitud de secuencia solicitados; siguen siendo necesarios valores positivos y la memoria, VRAM, almacenamiento, tiempo, arquitectura y runtime disponible pueden detener o hacer inviable el trabajo. La ejecución del agente conserva límites de seguridad contra ciclos y acciones destructivas. No se eluden cuotas de servicios de pago, autenticación, licencias ni límites de proveedores.
+
+
+## Chat adulto (+18) y generación multimodal
+
+El endpoint `POST /v1/chat/completions` admite `adult_mode: true` y `age_confirmed: true`. El modo es opt-in por solicitud y requiere que el usuario declare tener 18 años o más; esta declaración no constituye verificación legal de edad. Permite un tono maduro y conversaciones no gráficas sobre relaciones, sexualidad y salud sexual. No es un modo sin reglas ni permite contenido sexual explícito, explotación, coerción o sexualización de menores.
+
+Ejemplo:
+```json
+{"model":"auto","adult_mode":true,"age_confirmed":true,"messages":[{"role":"user","content":"Hablemos de relaciones adultas con naturalidad."}]}
+```
+
+Generación local de imágenes:
+- `POST /v1/images/generations` con `model`, `prompt`, `output_name` opcional y `local_files_only` (por defecto true).
+- Usa Diffusers/PyTorch y guarda PNG en `~/.aura-ai/media` (o `AURA_MEDIA_DIR`).
+
+Generación local de vídeos:
+- `POST /v1/videos/generations` con `model`, `prompt`, `output_name` opcional, `fps` y `local_files_only`.
+- Usa una pipeline compatible de Diffusers y exporta MP4 con imageio-ffmpeg.
+
+Estas rutas requieren modelos locales compatibles y dependencias opcionales instaladas. El servidor devuelve la ruta local del archivo; no incluye pesos ni garantiza que cualquier modelo funcione con cualquier pipeline. Los resultados deben ser no explícitos. El tamaño/velocidad dependen de RAM/VRAM, GPU, duración y modelo. No se descargan pesos automáticamente salvo que el usuario cambie explícitamente `local_files_only` a false.
