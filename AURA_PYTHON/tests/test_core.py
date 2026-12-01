@@ -72,7 +72,7 @@ class AgentTests(unittest.TestCase):
         from aura_ai.agent import _tool
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"AURA_AGENT_WORKSPACE": directory}):
             result = _tool("write_file", {"path": "src/hello.py", "content": "print('hello')"})
-            self.assertEqual(result["written"], "src/hello.py")
+            self.assertEqual(result["written"].replace("\\\\", "/"), "src/hello.py")
             self.assertIn("hello", _tool("read_file", {"path": "src/hello.py"})["content"])
             self.assertEqual(len(_tool("list_files", {"path": "src"})["files"]), 1)
             with self.assertRaises(ValueError):
@@ -82,7 +82,7 @@ class AgentTests(unittest.TestCase):
         from aura_ai.agent import _tool
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"AURA_AGENT_WORKSPACE": directory}):
             result = _tool("create_extension", {"name": "hello_world", "code": "def hello():\\n    return 'hello'\\n"})
-            self.assertEqual(result["created"], "extensions/hello_world.py")
+            self.assertEqual(result["created"].replace("\\\\", "/"), "extensions/hello_world.py")
             with open(os.path.join(directory, "extensions", "hello_world.py"), encoding="utf-8") as handle:
                 self.assertIn("def hello", handle.read())
 
