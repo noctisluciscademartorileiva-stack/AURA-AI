@@ -12,7 +12,11 @@ from pathlib import Path
 from .providers import chat, ProviderError
 from .agent_memory import remember, recall
 from .identity import AURA_IDENTITY_PROMPT
-from .AURA_LEARN import AURA_LEARN\nfrom .AURA_MODEL_MANAGER import MODELS\nfrom .AURA_EVOLUTION import EVOLUTION\nfrom .AURA_MULTIMODAL import MULTIMODAL\nfrom .AURA_TRAIN import capabilities as training_capabilities
+from .AURA_LEARN import AURA_LEARN
+from .AURA_MODEL_MANAGER import MODELS
+from .AURA_EVOLUTION import EVOLUTION
+from .AURA_MULTIMODAL import MULTIMODAL
+from .AURA_TRAIN import capabilities as training_capabilities
 from .AURA_KNOWLEDGE_GRAPH import GRAPH
 
 DEFAULT_STEPS = 6
