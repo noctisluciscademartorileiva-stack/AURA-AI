@@ -88,3 +88,6 @@ El número de pasos por ejecución se puede solicitar entre 1 y 12; el límite p
 ### Licencias
 
 El repositorio mantiene MIT, tal como se había confirmado anteriormente. MIT permite usar, modificar, distribuir y vender el código, conservando el aviso de copyright y licencia. No existe una forma legítima de borrar las licencias de bibliotecas, modelos o pesos de terceros: cada componente conserva sus propios términos. AURA no descarga ni incorpora pesos automáticamente.
+
+
+Desde el chat de Windows o Android puedes invocarlo escribiendo `AURA ejecuta: <objetivo>`. Por ejemplo: `AURA ejecuta: revisa mi proyecto, encuentra errores y crea un informe`. El comando delega el objetivo al agente Python local y muestra las acciones ejecutadas. No se ejecuta en mensajes normales; requiere el prefijo explícito.
