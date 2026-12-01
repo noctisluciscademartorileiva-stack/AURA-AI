@@ -179,6 +179,16 @@ class MainActivity : Activity() {
         startActivityForResult(i, PICK_GGUF)
     }
 
+    private fun importConversation() {
+        val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/json" }
+        startActivityForResult(intent, IMPORT_CONVERSATION)
+    }
+
+    private fun exportConversation() {
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, "AURA_conversation.json") }
+        startActivityForResult(intent, EXPORT_CONVERSATION)
+    }
+
     @Deprecated("Deprecated Android callback retained for broad API compatibility")
     override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
         super.onActivityResult(requestCode, resultCode, data)
