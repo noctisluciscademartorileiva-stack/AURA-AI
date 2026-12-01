@@ -109,4 +109,15 @@ class AuraMultimodal:
         if not frames: raise RuntimeError("The selected diffusion pipeline did not return video frames.")
         return self.save_generated_video(frames,output_path,fps)
 
+
+    def analyze_video(self,video_path,model,output_dir,every_seconds=2.0,max_frames=24):
+        try: from transformers import pipeline
+        except ImportError as exc: raise RuntimeError("Install the image/training extras first.") from exc
+        extracted=self.extract_video_frames(video_path,output_dir,every_seconds,max_frames)
+        runner=pipeline("image-to-text",model=model,model_kwargs={"local_files_only":True})
+        captions=[]
+        for frame in extracted["frames"]:
+            captions.append({"frame":frame,"caption":runner(frame)})
+        return {"video":str(Path(video_path).expanduser().resolve()),"frames_analyzed":len(captions),"captions":captions}
+
 MULTIMODAL=AuraMultimodal()
