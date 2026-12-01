@@ -34,9 +34,7 @@ curl -X POST http://127.0.0.1:8765/v1/search -H "Content-Type: application/json"
 El catálogo es un índice de candidatos, no descarga pesos ni implica que estén integrados. Revisa licencia y ficha exacta antes de descargar o redistribuir. Open Weights no significa automáticamente Open Source. Los pesos grandes deben descargarse por separado desde sus fuentes oficiales.
 
 ## Seguridad y privacidad
-El servidor enlaza a localhost por defecto. No lo publiques directamente en Internet. Los proveedores remotos reciben las consultas enviadas a ellos; usa motores locales si no quieres transmitir prompts. ## Límites configurables\nPor defecto, AURA no aplica topes propios a páginas de búsqueda, resultados por página, bytes de respuesta, tamaño del cuerpo HTTP ni tokens de salida. Puedes establecer límites explícitos mediante `AURA_MAX_SEARCH_PAGES`, `AURA_MAX_RESULTS_PER_PAGE`, `AURA_MAX_RESPONSE_BYTES`, `AURA_MAX_HTTP_BODY_BYTES`, `AURA_MAX_TOKENS` y `AURA_MAX_QUERY_CHARS`. Un valor `0` significa sin tope impuesto por AURA. `AURA_SEARCH_TIMEOUT` controla el tiempo de espera por petición.\n\nEsto no puede eliminar límites externos: motores de búsqueda, APIs, modelos, RAM/VRAM, CPU, almacenamiento, conexión, cuotas, licencias y leyes. AURA no evade CAPTCHA, autenticación, cuotas ni controles de acceso. No expongas el servidor sin autenticación y protección de red; la API local está pensada para localhost.
-
-
+El servidor enlaza a localhost por defecto. No lo publiques directamente en Internet. Los proveedores remotos reciben las consultas enviadas a ellos; usa motores locales si no quieres transmitir prompts. Protege cualquier acceso remoto con autenticación y una red de confianza.
 
 ## Límites y rendimiento
 
