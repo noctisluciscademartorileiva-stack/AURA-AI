@@ -44,7 +44,7 @@ class AURAEngine:
         prepared = self.prepare_messages(messages)
         return providers.chat(prepared, model=model, temperature=temperature, max_tokens=max_tokens)
 
-    def stream_chat(self, messages, model="auto", temperature=0.7, max_tokens=8192):
+    def stream_chat(self, messages, model="auto", temperature=0.7, max_tokens=None):
         prepared = self.prepare_messages(messages)
         yield from providers.stream_chat(prepared, model=model, temperature=temperature, max_tokens=max_tokens)
 
