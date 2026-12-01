@@ -4,8 +4,8 @@
   "description": "AURA AI desktop with safe atomic project export and automatic local-engine reconnection.",
   "main": "desktop-main.cjs",
   "author": "AURA AI Project",
-  "license": "UNLICENSED",
-  "private": true,
+  "license": "MIT",
+  "private": false,
   "scripts": {
     "start:pc": "electron .",
     "build:win": "electron-builder --win nsis portable --publish never",
@@ -28,10 +28,7 @@
       "03_WINDOWS_DESKTOP/**/*"
     ],
     "win": {
-      "target": [
-        "nsis",
-        "portable"
-      ],
+      "target": ["nsis", "portable"],
       "artifactName": "AURA-AI-${version}-${arch}.${ext}"
     },
     "nsis": {
