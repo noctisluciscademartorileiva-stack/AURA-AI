@@ -6,7 +6,7 @@ const titles={home:['AURA AI para Windows','Centro de control'],chat:['Companion
 let history=loadHistory(),memories=loadMemories(),activeEngine=null,lastLocalChange=Number(localStorage.getItem('aura.updatedAt'))||0,lastRemoteChange=0,syncBusy=false;
 function loadHistory(){try{const a=JSON.parse(localStorage.getItem('aura.history')||'[]');return Array.isArray(a)?a.filter(x=>x&&['user','assistant'].includes(x.role)&&typeof x.content==='string'&&x.content.trim()).slice(-30):[]}catch{return[]}}
 function persistHistory(){localStorage.setItem('aura.history',JSON.stringify(history.slice(-30)))}
-function markLocalChange(){markLocalChange();localStorage.setItem('aura.updatedAt',String(lastLocalChange))}
+function markLocalChange(){lastLocalChange=Date.now();localStorage.setItem('aura.updatedAt',String(lastLocalChange))}
 function renderHistory(){ $('messages').innerHTML='';history.forEach(m=>addMessage(m.role,m.content)); }
 function loadMemories(){try{const a=JSON.parse(localStorage.getItem('aura.memories')||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.text==='string').slice(0,100):[]}catch{return[]}}
 function showPage(p){pages.forEach(x=>$(x).classList.toggle('hidden',x!==p));document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('pageTitle').textContent=titles[p][0];$('pageSub').textContent=titles[p][1];if(p==='memory')renderMemories()}
