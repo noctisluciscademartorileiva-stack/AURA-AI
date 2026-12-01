@@ -36,5 +36,15 @@ El catálogo es un índice de candidatos, no descarga pesos ni implica que esté
 ## Seguridad y privacidad
 El servidor enlaza a localhost por defecto. No lo publiques directamente en Internet. Los proveedores remotos reciben las consultas enviadas a ellos; usa motores locales si no quieres transmitir prompts. ## Límites configurables\nPor defecto, AURA no aplica topes propios a páginas de búsqueda, resultados por página, bytes de respuesta, tamaño del cuerpo HTTP ni tokens de salida. Puedes establecer límites explícitos mediante `AURA_MAX_SEARCH_PAGES`, `AURA_MAX_RESULTS_PER_PAGE`, `AURA_MAX_RESPONSE_BYTES`, `AURA_MAX_HTTP_BODY_BYTES`, `AURA_MAX_TOKENS` y `AURA_MAX_QUERY_CHARS`. Un valor `0` significa sin tope impuesto por AURA. `AURA_SEARCH_TIMEOUT` controla el tiempo de espera por petición.\n\nEsto no puede eliminar límites externos: motores de búsqueda, APIs, modelos, RAM/VRAM, CPU, almacenamiento, conexión, cuotas, licencias y leyes. AURA no evade CAPTCHA, autenticación, cuotas ni controles de acceso. No expongas el servidor sin autenticación y protección de red; la API local está pensada para localhost.
 
+
+
+## Límites y rendimiento
+
+Por defecto, AURA no impone un máximo propio a páginas de búsqueda, resultados por página, bytes de respuesta, tamaño del cuerpo HTTP ni tokens de salida. La app solicita 8192 tokens de salida inicialmente y permite cambiar la cantidad por solicitud; el servidor/modelo puede admitir menos o más. En Windows y Android puedes elegir páginas, resultados por página y tokens solicitados.
+
+Para ahorrar recursos, define variables de entorno antes de iniciar el núcleo: `AURA_MAX_SEARCH_PAGES`, `AURA_MAX_RESULTS_PER_PAGE`, `AURA_MAX_RESPONSE_BYTES`, `AURA_MAX_HTTP_BODY_BYTES`, `AURA_MAX_TOKENS` y `AURA_MAX_QUERY_CHARS`. Un valor `0` o variable ausente significa que AURA no impone ese tope. El endpoint local `/v1/config` también acepta un objeto `limits` con esos nombres para configurar límites durante la sesión.
+
+Esto no elimina restricciones reales del buscador o API, el contexto máximo y la política del modelo, cuotas, tiempo de espera, conexión, RAM/VRAM, CPU, almacenamiento ni condiciones de licencia. Si un motor rechaza una cantidad, AURA debe mostrar el error y permitir reducirla. Un dispositivo con poca memoria puede necesitar límites explícitos.
+
 ## Licencia
 Código propio de este núcleo bajo MIT, sujeto al archivo LICENSE de la raíz. Las dependencias, modelos, pesos y servicios externos mantienen sus propias licencias.
