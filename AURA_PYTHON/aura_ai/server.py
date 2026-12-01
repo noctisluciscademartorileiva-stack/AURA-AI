@@ -3,11 +3,11 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .catalog import list_models
-from .providers import chat, stream_chat, ProviderError
+from .providers import ProviderError
+from .engine import AURA_ENGINE
 from .search import search
 from .settings import apply_chat_command, current_limits, save_limits
 from .agent import run_agent, workspace_path
-from .identity import AURA_IDENTITY_PROMPT
 
 
 def _limit(name, default=0):
@@ -109,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
                     self.send_header("Connection", "keep-alive")
                     self.end_headers()
                     try:
-                        for fragment in stream_chat(messages, data.get("model", "auto"),
+                        for fragment in AURA_ENGINE.stream_chat(messages, data.get("model", "auto"),
                                                     float(data.get("temperature", 0.7)), max_tokens):
                             chunk = {"object": "chat.completion.chunk",
                                      "choices": [{"index": 0, "delta": {"content": fragment},
@@ -128,7 +128,7 @@ class Handler(BaseHTTPRequestHandler):
                             except (BrokenPipeError, ConnectionResetError):
                                 pass
                     return
-                return self._json(200, chat(messages, data.get("model", "auto"),
+                return self._json(200, AURA_ENGINE.chat(messages, data.get("model", "auto"),
                                             float(data.get("temperature", 0.7)), max_tokens))
             return self._json(404, {"error": "Not found"})
         except ProviderError as exc:
