@@ -69,7 +69,7 @@ AURA incluye ahora un agente orientado a objetivos, no solo un chat. El modelo c
 - Explorar el espacio de trabajo (list_files).
 - Leer archivos (read_file).
 - Crear y modificar archivos (write_file), conservando una copia .aura-backup antes de sobrescribir.
-- Ejecutar la suite fija de pruebas Python (run_python_tests).
+- Ejecutar scripts Python escritos por el agente dentro del espacio de trabajo (run_python), con tiempo máximo configurable por ejecución.\n- Instalar paquetes Python con pip dentro del espacio de trabajo (install_package), sin modificar el entorno global de la aplicación.\n- Ejecutar la suite fija de pruebas Python (run_python_tests).
 - Iterar entre planificación, herramientas y revisión hasta terminar o alcanzar el máximo de pasos de esa ejecución.
 - Memoria local persistente entre ejecuciones: puede guardar notas y recuperar recuerdos relevantes; también registra resúmenes de objetivos completados.
 
@@ -83,7 +83,7 @@ El espacio de trabajo predeterminado es ~/.aura-ai/workspace; se puede cambiar c
 
 ### Alcance real y seguridad
 
-Esta es una primera versión funcional del agente, no una AGI ni una IA que se entrena o aprende por sí sola sin supervisión. Puede planificar y ejecutar herramientas locales limitadas, pero no tiene acceso irrestricto al sistema, credenciales, red, terminal general ni a todos los archivos del dispositivo. No ejecuta comandos arbitrarios propuestos por el modelo. Estas barreras evitan que un error o una instrucción maliciosa borre datos o comprometa el equipo. El usuario puede ampliar el catálogo de herramientas deliberadamente.
+Esta es una primera versión funcional del agente, no una AGI ni una IA que se entrena o aprende por sí sola sin supervisión. Puede planificar y ejecutar herramientas locales limitadas, pero no tiene acceso irrestricto al sistema, credenciales ni a todos los archivos del dispositivo. Puede ejecutar código Python propuesto por el modelo y descargar paquetes mediante pip al directorio local del agente; esto permite ejecutar código con los permisos del usuario y debe usarse solo en un equipo y proyecto de confianza. No dispone de una terminal general arbitraria. Estas barreras evitan que un error o una instrucción maliciosa borre datos o comprometa el equipo. El usuario puede ampliar el catálogo de herramientas deliberadamente.
 
 El número de pasos por ejecución se puede solicitar entre 1 y 12; el límite protege contra bucles infinitos y consumo accidental. La memoria, el hardware, el proveedor y el modelo siguen imponiendo límites reales.
 
