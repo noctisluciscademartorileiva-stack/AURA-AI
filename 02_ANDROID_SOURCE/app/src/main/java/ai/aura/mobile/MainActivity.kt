@@ -38,7 +38,7 @@ class MainActivity : Activity() {
         buildUi()
         status.text = "AURA lista · " + nativeRuntimeVersion()
         restoreConversation()
-
+        if (history.length() == 0) addMessage("AURA", "Hola. Soy AURA AI. Puedes importar una conversación compartida o conectarte a un motor compatible.")
         autoConnect()
     }
 
@@ -85,7 +85,7 @@ class MainActivity : Activity() {
         root.addView(input, matchWrap())
         root.addView(sendButton, matchWrap())
         setContentView(root)
-        if (history.length() == 0) addMessage("AURA", "Hola. Puedo conectarme a un motor local compatible. La selección GGUF valida el archivo; la inferencia integrada en el teléfono sigue en desarrollo.")
+
     }
 
     private fun matchWrap() = LinearLayout.LayoutParams(-1, ViewGroup.LayoutParams.WRAP_CONTENT)
