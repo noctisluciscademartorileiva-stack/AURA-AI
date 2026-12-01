@@ -44,5 +44,19 @@ Para ahorrar recursos, define variables de entorno antes de iniciar el núcleo: 
 
 Esto no elimina restricciones reales del buscador o API, el contexto máximo y la política del modelo, cuotas, tiempo de espera, conexión, RAM/VRAM, CPU, almacenamiento ni condiciones de licencia. Si un motor rechaza una cantidad, AURA debe mostrar el error y permitir reducirla. Un dispositivo con poca memoria puede necesitar límites explícitos.
 
+
+### Cambiar límites hablando con AURA
+
+En el chat de AURA (Windows o Android) puedes enviar instrucciones como:
+
+- «Busca en 50 páginas y trae 100 resultados por página».
+- «Aumenta la salida a 16.000 tokens».
+- «Activa el modo ahorro de memoria».
+- «Quita los límites propios de AURA».
+- «Restablece los límites predeterminados».
+- «Muéstrame los límites actuales».
+
+Los cambios se guardan localmente para el núcleo de cada instalación. En Android se guardan en el almacenamiento privado de la app. En Windows se guardan en la carpeta de configuración del usuario. El chat confirma los cambios reconocidos; no se ejecutan instrucciones ambiguas. Los cambios hechos en un dispositivo no se sincronizan automáticamente con el otro en esta versión.
+
 ## Licencia
 Código propio de este núcleo bajo MIT, sujeto al archivo LICENSE de la raíz. Las dependencias, modelos, pesos y servicios externos mantienen sus propias licencias.
