@@ -31,6 +31,9 @@ class MainActivity : Activity() {
     private lateinit var sendButton: Button
     private lateinit var syncAddress: EditText
     private lateinit var syncCode: EditText
+    private lateinit var memoryInput: EditText
+    private lateinit var memoryView: TextView
+    private val memories = JSONArray()
     private var localUpdatedAt = 0L
     private val syncHandler = android.os.Handler(android.os.Looper.getMainLooper())
     private val syncLoop = object : Runnable { override fun run() { syncConversation(); syncHandler.postDelayed(this, 15000) } }
@@ -45,6 +48,7 @@ class MainActivity : Activity() {
         buildUi()
         status.text = "AURA lista · " + nativeRuntimeVersion()
         restoreConversation()
+        restoreMemories()
         localUpdatedAt = prefs.getLong("conversation_updated_at", 0L)
         if (history.length() == 0) addMessage("AURA", "Hola. Soy AURA AI. Puedes importar una conversación compartida o conectarte a un motor compatible.")
         autoConnect()
@@ -102,6 +106,12 @@ class MainActivity : Activity() {
             override fun afterTextChanged(s: Editable?) {}
         })
         root.addView(label("Sincronización automática: al completar la dirección y el código, AURA se conecta sola. No necesitas pulsar ningún botón. Se reconecta periódicamente mientras ambas aplicaciones estén abiertas.", 12f))
+        root.addView(label("Memoria compartida con Windows", 14f))
+        memoryInput = EditText(this).apply { hint = "Añadir un recuerdo para AURA"; setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt()) }
+        root.addView(memoryInput, matchWrap())
+        root.addView(button("Guardar recuerdo") { addMemory() }, matchWrap())
+        memoryView = label("Todavía no hay recuerdos.", 12f)
+        root.addView(memoryView, matchWrap())
         root.addView(label(ggufName, 12f))
         val scroll = ScrollView(this)
         messages = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(4, 12, 4, 12) }
@@ -152,6 +162,54 @@ class MainActivity : Activity() {
                 }
             }
         } catch (_: Exception) { history.put(JSONObject()) }
+    }
+
+    private fun restoreMemories() {
+        try {
+            val saved = JSONArray(prefs.getString("memories", "[]"))
+            for (i in 0 until saved.length()) {
+                val item = saved.optJSONObject(i) ?: continue
+                val value = item.optString("text").trim()
+                if (value.isNotEmpty() && value.length <= 5000) memories.put(JSONObject().put("text", value).put("createdAt", item.optString("createdAt", "")))
+            }
+        } catch (_: Exception) {}
+        renderMemories()
+    }
+    private fun addMemory() {
+        val value = memoryInput.text.toString().trim()
+        if (value.isEmpty()) return
+        if (value.length > 5000) { status.text = "El recuerdo supera 5000 caracteres."; return }
+        for (i in 0 until memories.length()) if (memories.optJSONObject(i)?.optString("text") == value) { status.text = "Ese recuerdo ya existe."; return }
+        memories.put(JSONObject().put("text", value).put("createdAt", java.time.Instant.now().toString()))
+        while (memories.length() > 100) memories.remove(0)
+        prefs.edit().putString("memories", memories.toString()).apply()
+        memoryInput.setText("")
+        renderMemories()
+        status.text = "Recuerdo guardado y listo para sincronizar."
+    }
+    private fun renderMemories() {
+        val lines = mutableListOf<String>()
+        for (i in 0 until memories.length()) {
+            val item = memories.optJSONObject(i) ?: continue
+            lines.add("• " + item.optString("text"))
+        }
+        memoryView.text = if (lines.isEmpty()) "Todavía no hay recuerdos." else lines.joinToString("\n")
+    }
+    private fun mergeMemories(incoming: JSONArray): Boolean {
+        val seen = mutableSetOf<String>()
+        for (i in 0 until memories.length()) seen.add(memories.optJSONObject(i)?.optString("text", "") ?: "")
+        var changed = false
+        for (i in 0 until incoming.length()) {
+            val item = incoming.optJSONObject(i) ?: continue
+            val value = item.optString("text").trim()
+            if (value.isNotEmpty() && value.length <= 5000 && !seen.contains(value) && memories.length() < 100) {
+                memories.put(JSONObject().put("text", value).put("createdAt", item.optString("createdAt", "")))
+                seen.add(value)
+                changed = true
+            }
+        }
+        if (changed) { prefs.edit().putString("memories", memories.toString()).apply(); renderMemories() }
+        return changed
     }
 
     private fun clearConversation() {
@@ -293,9 +351,10 @@ class MainActivity : Activity() {
                     return JSONObject(responseText)
                 }
                 val remote = request("GET")
+                val memoryChanged = mergeMemories(remote.optJSONArray("memories") ?: JSONArray())
                 val remoteTime = remote.optLong("updatedAt", 0L)
                 if (localUpdatedAt > remoteTime) {
-                    request("PUT", JSONObject().put("schema", "aura-conversation-v1").put("productId", "aura-ai").put("updatedAt", localUpdatedAt).put("messages", history))
+                    request("PUT", JSONObject().put("schema", "aura-conversation-v1").put("productId", "aura-ai").put("updatedAt", localUpdatedAt).put("messages", history).put("memories", memories))
                     runOnUiThread { status.text = "Conversación enviada a tu PC · sincronizada" }
                 } else if (remoteTime > localUpdatedAt) {
                     val incoming = remote.optJSONArray("messages") ?: JSONArray()
@@ -315,6 +374,9 @@ class MainActivity : Activity() {
                         prefs.edit().putString("history", history.toString()).putLong("conversation_updated_at", localUpdatedAt).apply()
                         status.text = "Conversación recibida desde tu PC · sincronizada"
                     }
+                } else if (memoryChanged) {
+                    request("PUT", JSONObject().put("schema", "aura-conversation-v1").put("productId", "aura-ai").put("updatedAt", maxOf(localUpdatedAt, remoteTime)).put("messages", history).put("memories", memories))
+                    runOnUiThread { status.text = "Memoria compartida sincronizada con tu PC." }
                 } else if (showResult) runOnUiThread { status.text = "AURA PC y Android ya están sincronizados." }
             } catch (e: Exception) { runOnUiThread { status.text = "Sincronización automática: esperando conexión (${e.message}). Se volverá a intentar." } }
         }
