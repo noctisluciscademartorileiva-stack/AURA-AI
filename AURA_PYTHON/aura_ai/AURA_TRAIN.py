@@ -40,7 +40,7 @@ def train_transformer_lora(model, tokenizer, tokenized_dataset, output_dir, epoc
     args=TrainingArguments(output_dir=str(output_dir),num_train_epochs=max(1,min(float(epochs),20)),
         per_device_train_batch_size=max(1,min(int(batch_size),32)),learning_rate=float(learning_rate),
         save_strategy="epoch",logging_strategy="steps",logging_steps=10,report_to=[])
-    collator=DataCollatorForLanguageModeling(tokenizer=tokenizer,mlm=False)
+    if tokenizer.pad_token is None and tokenizer.eos_token is not None:\n        tokenizer.pad_token=tokenizer.eos_token\n    collator=DataCollatorForLanguageModeling(tokenizer=tokenizer,mlm=False)
     trainer=Trainer(model=adapted,args=args,train_dataset=tokenized_dataset,data_collator=collator)
     result=trainer.train()
     trainer.save_model(str(output_dir))
