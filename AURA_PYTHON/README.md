@@ -70,11 +70,11 @@ AURA incluye ahora un agente orientado a objetivos, no solo un chat. El modelo c
 - Leer archivos (read_file).
 - Crear y modificar archivos (write_file), conservando una copia .aura-backup antes de sobrescribir.
 - Ejecutar la suite fija de pruebas Python (run_python_tests).
-- Iterar entre planificación, herramientas y revisión hasta terminar o alcanzar el máximo de pasos de esa ejecución.
+- Iterar entre planificación, herramientas y revisión hasta terminar o alcanzar el máximo de pasos de esa ejecución.\n- Memoria local persistente entre ejecuciones: puede guardar notas y recuperar recuerdos relevantes; también registra resúmenes de objetivos completados.
 
 ### API del agente
 
-- GET /v1/agent/status: muestra disponibilidad, espacio de trabajo y herramientas.
+- GET /v1/agent/status: muestra disponibilidad, espacio de trabajo y herramientas.\n- La memoria se guarda en `.aura/agent_memory.json` dentro del espacio de trabajo y no se envía a la nube salvo que el proveedor del modelo reciba el contexto recuperado durante una ejecución.
 - POST /v1/agent/run: recibe {"goal":"...","max_steps":6} y ejecuta el ciclo autónomo.
 
 El espacio de trabajo predeterminado es ~/.aura-ai/workspace; se puede cambiar con AURA_AGENT_WORKSPACE. La API solo escucha en localhost de forma predeterminada. Se necesita configurar un modelo compatible (Ollama o API OpenAI-compatible) para que el agente pueda razonar.
