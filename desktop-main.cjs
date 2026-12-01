@@ -89,8 +89,14 @@ function auditProject(req,res){(async()=>{try{
   const bytes=Buffer.byteLength(f.content,'utf8');total+=bytes;if(bytes>500000)issues.push(rel+': supera 500 KB');
   for(const [label,re] of patterns)if(re.test(f.content))issues.push(rel+': '+label+' detectada');
  }
- if(total>8000000)issues.push('Proyecto superior a 8 MB');
- return json(res,200,{ok:issues.length===0,files:x.files.length,totalBytes:total,issues,notice:'Auditoría estática heurística: no ejecuta código y no garantiza detectar todos los riesgos.'});
+ for(const [metaPath,metaValue] of [['AURA-INFO.txt',x.description],['AURA-INSTRUCCIONES.txt',x.instructions],['AURA-PRUEBAS.txt',x.tests]]){
+  if(typeof metaValue!=='string'||!metaValue.trim())continue;
+  const key=metaPath.toLowerCase();
+  if(seen.has(key))issues.push(metaPath+': colisiona con un archivo del proyecto');
+  seen.add(key);total+=Buffer.byteLength(metaValue.slice(0,20000),'utf8');
+ }
+ if(total>8000000)issues.push('Proyecto superior a 8 MB incluyendo archivos auxiliares');
+ return json(res,200,{ok:issues.length===0,files:x.files.length,filesIncludingMetadata:seen.size,totalBytes:total,issues,notice:'Auditoría estática heurística: no ejecuta código y no garantiza detectar todos los riesgos.'});
  }catch(e){return json(res,400,{error:'No se pudo revisar el proyecto: '+e.message})}})()}
 function runDockerBuild(project){
  return new Promise((resolve,reject)=>{
@@ -165,11 +171,16 @@ function exportProject(req,res){(async()=>{let staging=null;try{
   total+=Buffer.byteLength(f.content,'utf8');if(total>8000000)return json(res,413,{error:'El proyecto supera 8 MB.'});
   prepared.push({rel,content:f.content});
  }
+ for(const [rel,rawValue] of [['AURA-INFO.txt',x.description],['AURA-INSTRUCCIONES.txt',x.instructions],['AURA-PRUEBAS.txt',x.tests]]){
+  if(typeof rawValue!=='string'||!rawValue.trim())continue;
+  if(seen.has(rel.toLowerCase()))return json(res,400,{error:rel+' entra en conflicto con un archivo del proyecto.'});
+  const value=rawValue.slice(0,20000);total+=Buffer.byteLength(value,'utf8');
+  if(total>8000000)return json(res,413,{error:'El proyecto supera 8 MB incluyendo sus archivos auxiliares.'});
+  seen.add(rel.toLowerCase());prepared.push({rel,content:value});
+ }
  if(fs.existsSync(dest))return json(res,409,{error:'Ya existe una carpeta con ese nombre. Cambia el nombre del proyecto para evitar sobrescribir archivos.'});
  fs.mkdirSync(root,{recursive:true});staging=fs.mkdtempSync(path.join(root,'.aura-staging-'));
  for(const f of prepared){const out=path.resolve(staging,f.rel);if(!out.startsWith(staging+path.sep))throw Error('Ruta fuera del proyecto.');fs.mkdirSync(path.dirname(out),{recursive:true});fs.writeFileSync(out,f.content,'utf8')}
- if(typeof x.instructions==='string')fs.writeFileSync(path.join(staging,'AURA-INSTRUCCIONES.txt'),x.instructions.slice(0,20000),'utf8');
- if(typeof x.tests==='string')fs.writeFileSync(path.join(staging,'AURA-PRUEBAS.txt'),x.tests.slice(0,20000),'utf8');
  fs.renameSync(staging,dest);staging=null;
  return json(res,200,{directory:dest,files:prepared.length});
  }catch(e){if(staging)try{fs.rmSync(staging,{recursive:true,force:true})}catch{}return json(res,400,{error:e.message})}})()}
