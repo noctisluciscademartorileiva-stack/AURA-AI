@@ -3,7 +3,7 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .catalog import list_models
-from .providers import chat, ProviderError
+from .providers import chat, stream_chat, ProviderError
 from .search import search
 from .settings import apply_chat_command, current_limits, save_limits
 from .agent import run_agent, workspace_path
@@ -45,13 +45,14 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/agent/status":
             return self._json(200, {"agent": "AURA Python Agent", "available": True,
                                     "workspace": str(workspace_path()),
-                                    "tools": ["list_files", "read_file", "write_file", "run_python", "install_package", "remember", "recall_memory", "run_python_tests"]})
+                                    "tools": ["list_files", "read_file", "write_file", "create_extension", "run_python", "install_package", "remember", "recall_memory", "run_python_tests"], "self_development": True, "streaming": True})
         return self._json(404, {"error": "Not found"})
     def do_POST(self):
         try:
             data = self._body()
-            if self.path == "/v1/agent/run":
-                result = run_agent(data.get("goal", ""), data.get("max_steps", 6))
+            if self.path in ("/v1/agent/run", "/v1/agent/self-develop"):
+                result = run_agent(data.get("goal", ""), data.get("max_steps", 12),
+                                   self_develop=(self.path == "/v1/agent/self-develop" or bool(data.get("self_develop", False))))
                 return self._json(200, result)
             if self.path == "/v1/config":
                 if "command" in data:
@@ -97,6 +98,32 @@ class Handler(BaseHTTPRequestHandler):
                 cap = _limit("AURA_MAX_TOKENS")
                 if cap:
                     max_tokens = min(max_tokens, cap)
+                if data.get("stream") is True:
+                    self.send_response(200)
+                    self.send_header("Content-Type", "text/event-stream; charset=utf-8")
+                    self.send_header("Cache-Control", "no-cache, no-transform")
+                    self.send_header("Connection", "keep-alive")
+                    self.end_headers()
+                    try:
+                        for fragment in stream_chat(messages, data.get("model", "auto"),
+                                                    float(data.get("temperature", 0.7)), max_tokens):
+                            chunk = {"object": "chat.completion.chunk",
+                                     "choices": [{"index": 0, "delta": {"content": fragment},
+                                                  "finish_reason": None}]}
+                            raw = ("data: " + json.dumps(chunk, ensure_ascii=False) + "\\n\\n").encode("utf-8")
+                            self.wfile.write(raw)
+                            self.wfile.flush()
+                        self.wfile.write(b"data: [DONE]\\n\\n")
+                        self.wfile.flush()
+                    except (ProviderError, BrokenPipeError, ConnectionResetError) as exc:
+                        if isinstance(exc, ProviderError):
+                            error = ("data: " + json.dumps({"error": str(exc)}) + "\\n\\n").encode("utf-8")
+                            try:
+                                self.wfile.write(error)
+                                self.wfile.flush()
+                            except (BrokenPipeError, ConnectionResetError):
+                                pass
+                    return
                 return self._json(200, chat(messages, data.get("model", "auto"),
                                             float(data.get("temperature", 0.7)), max_tokens))
             return self._json(404, {"error": "Not found"})
