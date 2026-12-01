@@ -57,7 +57,11 @@ class MainActivity : Activity() {
         autoConnect()
         syncHandler.postDelayed(syncLoop, 15000)
         val savedModel = prefs.getString("gguf_path", null)
-        if (savedModel != null && java.io.File(savedModel).exists()) io.execute {\n            val result = nativeLoadModel(savedModel)\n            nativeModelReady = result == "OK"\n            runOnUiThread { status.text = if (nativeModelReady) "Motor GGUF local cargado." else result }\n        }
+        if (savedModel != null && java.io.File(savedModel).exists()) io.execute {
+            val result = nativeLoadModel(savedModel)
+            nativeModelReady = result == "OK"
+            runOnUiThread { status.text = if (nativeModelReady) "Motor GGUF local cargado." else result }
+        }
     }
 
     private fun buildUi() {
@@ -426,13 +430,13 @@ class MainActivity : Activity() {
         status.text = "AURA está pensando…"
         io.execute {
             val answer = try {
-                val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\\n") { "- " + it }
-                val systemText = "Eres AURA AI. Responde en español, usa el historial y los recuerdos útiles.\\n" + memoryContext
+                val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
+                val systemText = "Eres AURA AI. Responde en español, usa el historial y los recuerdos útiles.\n" + memoryContext
                 val localPrompt = buildString {
-                    append("System: ").append(systemText).append("\\n")
+                    append("System: ").append(systemText).append("\n")
                     for (i in 0 until history.length()) {
                         val item = history.optJSONObject(i) ?: continue
-                        append(if (item.optString("role") == "user") "User: " else "Assistant: ").append(item.optString("content")).append("\\n")
+                        append(if (item.optString("role") == "user") "User: " else "Assistant: ").append(item.optString("content")).append("\n")
                     }
                     append("Assistant:")
                 }
