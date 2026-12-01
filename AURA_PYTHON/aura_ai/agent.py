@@ -183,7 +183,31 @@ def _tool(name, args):
                 outcomes.append({"target": "android", "status": "unavailable", "error": str(exc) + ". Install Android SDK, JDK 17 and Gradle/Gradle wrapper."})
         return {"project": str(project), "builds": outcomes,
                 "note": "A successful build requires the corresponding host toolchain. Existing installed apps are not replaced automatically."}
-    if name == "add_knowledge_node":\n        return GRAPH.add_node(args.get("node_id"), args.get("label"), args.get("kind", "concept"), args.get("source", "agent"))\n    if name == "add_knowledge_relation":\n        return GRAPH.add_edge(args.get("source_id"), args.get("relation"), args.get("target_id"), args.get("source_ref", "agent"))\n    if name == "search_knowledge_graph":\n        return GRAPH.neighborhood(args.get("node_id"), args.get("depth", 1), args.get("limit", 100))\n    if name == "learning_status":\n        return AURA_LEARN.status()\n    if name == "learn_text":\n        return AURA_LEARN.learn_text(args.get("text", ""), args.get("source", "agent"), args.get("domain", "general"))\n    if name == "search_knowledge":\n        return {"results": AURA_LEARN.search_knowledge(args.get("query", ""), args.get("limit", 8), args.get("domain"))}\n    if name == "add_dataset":\n        return AURA_LEARN.add_dataset(args.get("name", "agent_dataset"), args.get("records", []))\n    if name == "evaluate_model":\n        return AURA_LEARN.evaluate(args.get("name", "agent_evaluation"), args.get("metrics", {}), args.get("notes", ""), args.get("baseline"))\n    if name == "training_capabilities":\n        return training_capabilities()\n    if name == "register_model":\n        return MODELS.register(args.get("name"), args.get("location"), args.get("kind", "language"), args.get("code_license", "unknown"), args.get("weights_license", "unknown"), args.get("source", "local"))\n    if name == "propose_evolution":\n        return EVOLUTION.propose(args.get("name"), args.get("description", ""), args.get("files", []), args.get("tests", []))\n    if name == "register_multimodal_asset":\n        return MULTIMODAL.register(args.get("path"), args.get("modality"), args.get("description", ""), args.get("license", "unknown"))\n    if name == "remember":
+    if name == "add_knowledge_node":
+        return GRAPH.add_node(args.get("node_id"), args.get("label"), args.get("kind", "concept"), args.get("source", "agent"))
+    if name == "add_knowledge_relation":
+        return GRAPH.add_edge(args.get("source_id"), args.get("relation"), args.get("target_id"), args.get("source_ref", "agent"))
+    if name == "search_knowledge_graph":
+        return GRAPH.neighborhood(args.get("node_id"), args.get("depth", 1), args.get("limit", 100))
+    if name == "learning_status":
+        return AURA_LEARN.status()
+    if name == "learn_text":
+        return AURA_LEARN.learn_text(args.get("text", ""), args.get("source", "agent"), args.get("domain", "general"))
+    if name == "search_knowledge":
+        return {"results": AURA_LEARN.search_knowledge(args.get("query", ""), args.get("limit", 8), args.get("domain"))}
+    if name == "add_dataset":
+        return AURA_LEARN.add_dataset(args.get("name", "agent_dataset"), args.get("records", []))
+    if name == "evaluate_model":
+        return AURA_LEARN.evaluate(args.get("name", "agent_evaluation"), args.get("metrics", {}), args.get("notes", ""), args.get("baseline"))
+    if name == "training_capabilities":
+        return training_capabilities()
+    if name == "register_model":
+        return MODELS.register(args.get("name"), args.get("location"), args.get("kind", "language"), args.get("code_license", "unknown"), args.get("weights_license", "unknown"), args.get("source", "local"))
+    if name == "propose_evolution":
+        return EVOLUTION.propose(args.get("name"), args.get("description", ""), args.get("files", []), args.get("tests", []))
+    if name == "register_multimodal_asset":
+        return MULTIMODAL.register(args.get("path"), args.get("modality"), args.get("description", ""), args.get("license", "unknown"))
+    if name == "remember":
         return remember(workspace_path(), args.get("text", ""), args.get("category", "note"))
     if name == "recall_memory":
         return {"memories": recall(workspace_path(), args.get("query", ""), args.get("limit", 10))}
