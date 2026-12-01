@@ -20,3 +20,7 @@ AURA AI es un solo producto con una sola identidad persistente: **AURA**. Window
 
 ## Estado real actual
 Windows y Android siguen teniendo implementaciones separadas de interfaz y parte de la lógica. Este contrato fija la arquitectura y evita divergencias de identidad; **todavía no constituye sincronización remota ni un núcleo ejecutable compartido**.
+
+## Local network conversation sync
+
+The Windows client hosts a small authenticated conversation endpoint on TCP port 47832. The pairing token is generated once and stored in the app's user-data directory so Android remains paired across Windows restarts. Android polls every 15 seconds while its activity is open; Windows polls every 5 seconds. Both clients exchange the `aura-conversation-v1` envelope using last-write-wins timestamps. This first sync transport uses plain HTTP on the local network: pair only on a trusted private Wi-Fi, do not expose port 47832 to the internet, and allow the Windows app through the Private-network firewall prompt only. It is not cloud sync and does not work across different networks.
