@@ -38,7 +38,7 @@ El servidor enlaza a localhost por defecto. No lo publiques directamente en Inte
 
 ## Límites y rendimiento
 
-Por defecto, AURA no impone un máximo propio a páginas de búsqueda, resultados por página, bytes de respuesta, tamaño del cuerpo HTTP ni tokens de salida. La app solicita 8192 tokens de salida inicialmente y permite cambiar la cantidad por solicitud; el servidor/modelo puede admitir menos o más. En Windows y Android puedes elegir páginas, resultados por página y tokens solicitados.
+Por defecto, AURA no impone un máximo propio a páginas de búsqueda, resultados por página, bytes de respuesta, tamaño del cuerpo HTTP ni tokens de salida. El Modo de búsqueda ilimitado puede activarse por chat; quita solo los topes propios de búsqueda y conserva los límites de tokens del chat. La app solicita 8192 tokens de salida inicialmente y permite cambiar la cantidad por solicitud; el servidor/modelo puede admitir menos o más. En Windows y Android puedes elegir páginas, resultados por página y tokens solicitados.
 
 Para ahorrar recursos, define variables de entorno antes de iniciar el núcleo: `AURA_MAX_SEARCH_PAGES`, `AURA_MAX_RESULTS_PER_PAGE`, `AURA_MAX_RESPONSE_BYTES`, `AURA_MAX_HTTP_BODY_BYTES`, `AURA_MAX_TOKENS` y `AURA_MAX_QUERY_CHARS`. Un valor `0` o variable ausente significa que AURA no impone ese tope. El endpoint local `/v1/config` también acepta un objeto `limits` con esos nombres para configurar límites durante la sesión.
 
@@ -52,7 +52,7 @@ En el chat de AURA (Windows o Android) puedes enviar instrucciones como:
 - «Busca en 50 páginas y trae 100 resultados por página».
 - «Aumenta la salida a 16.000 tokens».
 - «Activa el modo ahorro de memoria».
-- «Quita los límites propios de AURA».
+- «Quita los límites propios de AURA».\n- «Activa el modo de búsqueda ilimitado».\n- «Desactiva el modo de búsqueda ilimitado».
 - «Restablece los límites predeterminados».
 - «Muéstrame los límites actuales».
 
