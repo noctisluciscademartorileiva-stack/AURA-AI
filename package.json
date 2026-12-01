@@ -27,6 +27,10 @@
       "package.json",
       "03_WINDOWS_DESKTOP/**/*"
     ],
+    "extraResources": [
+      { "from": "AURA_PYTHON", "to": "AURA_PYTHON", "filter": ["**/*"] },
+      { "from": "build/python", "to": "python", "filter": ["**/*"] }
+    ],
     "win": {
       "target": ["nsis", "portable"],
       "artifactName": "AURA-AI-${version}-${arch}.${ext}"
