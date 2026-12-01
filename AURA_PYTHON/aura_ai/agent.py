@@ -11,7 +11,8 @@ from pathlib import Path
 
 from .providers import chat, ProviderError
 from .agent_memory import remember, recall
-from .identity import AURA_IDENTITY_PROMPT\nfrom .AURA_LEARN import AURA_LEARN\nfrom .AURA_MODEL_MANAGER import MODELS\nfrom .AURA_EVOLUTION import EVOLUTION\nfrom .AURA_MULTIMODAL import MULTIMODAL\nfrom .AURA_TRAIN import capabilities as training_capabilities
+from .identity import AURA_IDENTITY_PROMPT
+from .AURA_LEARN import AURA_LEARN\nfrom .AURA_MODEL_MANAGER import MODELS\nfrom .AURA_EVOLUTION import EVOLUTION\nfrom .AURA_MULTIMODAL import MULTIMODAL\nfrom .AURA_TRAIN import capabilities as training_capabilities
 
 DEFAULT_STEPS = 6
 MAX_FILE_BYTES = 1_000_000
