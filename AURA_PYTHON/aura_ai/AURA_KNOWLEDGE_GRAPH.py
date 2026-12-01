@@ -1,5 +1,6 @@
 """Lightweight explicit knowledge graph for explainable RAG expansion."""
 import sqlite3, time
+from contextlib import contextmanager
 from .learning_common import data_root
 
 class AuraKnowledgeGraph:
@@ -9,7 +10,17 @@ class AuraKnowledgeGraph:
             db.execute("CREATE TABLE IF NOT EXISTS nodes(id TEXT PRIMARY KEY,label TEXT NOT NULL,kind TEXT NOT NULL,source TEXT NOT NULL,updated REAL NOT NULL)")
             db.execute("CREATE TABLE IF NOT EXISTS edges(source_id TEXT NOT NULL,relation TEXT NOT NULL,target_id TEXT NOT NULL,source_ref TEXT NOT NULL,created REAL NOT NULL,PRIMARY KEY(source_id,relation,target_id))")
             db.execute("CREATE INDEX IF NOT EXISTS edges_target ON edges(target_id)")
-    def _db(self): return sqlite3.connect(self.path)
+    @contextmanager
+    def _db(self):
+        db = sqlite3.connect(self.path)
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
     def add_node(self,node_id,label,kind="concept",source="user"):
         node_id=str(node_id).strip()[:200]; label=str(label).strip()[:1000]
         if not node_id or not label: raise ValueError("Node id and label are required.")
