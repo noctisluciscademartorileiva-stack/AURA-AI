@@ -60,3 +60,59 @@ def optimize_parameters(search_fn, candidates):
     if not isinstance(candidates,list) or not candidates or len(candidates)>10000: raise ValueError("Provide 1-10,000 candidates.")
     results=[{"parameters":p,"score":float(search_fn(p))} for p in candidates]
     return max(results,key=lambda x:x["score"])
+
+
+def train_mlp_classifier(features, labels, hidden_sizes=(128,64), epochs=5, batch_size=32, learning_rate=1e-3, device="auto"):
+    """Train a small neural classifier from scratch using PyTorch and supplied numeric data."""
+    try:
+        import torch
+        from torch import nn
+        from torch.utils.data import TensorDataset, DataLoader
+    except ImportError as exc:
+        raise RuntimeError("Install the optional PyTorch training dependencies first.") from exc
+    x=torch.as_tensor(features,dtype=torch.float32)
+    y=torch.as_tensor(labels,dtype=torch.long)
+    if x.ndim != 2 or y.ndim != 1 or len(x) != len(y) or len(x) < 2:
+        raise ValueError("features must be a 2D array and labels a matching 1D class-index array.")
+    sizes=[max(4,min(int(v),4096)) for v in list(hidden_sizes)[:8]]
+    if not sizes: sizes=[64]
+    classes=int(torch.max(y).item())+1
+    if classes < 2: raise ValueError("At least two class labels are required.")
+    layers=[]; width=x.shape[1]
+    for size in sizes:
+        layers.extend([nn.Linear(width,size),nn.ReLU()]); width=size
+    layers.append(nn.Linear(width,classes))
+    selected=("cuda" if torch.cuda.is_available() else "cpu") if device=="auto" else device
+    model=nn.Sequential(*layers).to(selected)
+    loader=DataLoader(TensorDataset(x,y),batch_size=max(1,min(int(batch_size),512)),shuffle=True)
+    optimizer=torch.optim.AdamW(model.parameters(),lr=float(learning_rate))
+    criterion=nn.CrossEntropyLoss(); history=[]
+    for epoch in range(max(1,min(int(epochs),500))):
+        model.train(); total=0.0; count=0
+        for batch_x,batch_y in loader:
+            batch_x=batch_x.to(selected); batch_y=batch_y.to(selected)
+            optimizer.zero_grad(); loss=criterion(model(batch_x),batch_y); loss.backward(); optimizer.step()
+            total += float(loss.item())*len(batch_x); count += len(batch_x)
+        history.append({"epoch":epoch+1,"loss":total/max(1,count)})
+    return {"model":model,"device":selected,"classes":classes,"history":history}
+
+def train_reinforcement_agent(env_id, total_timesteps=10000, algorithm="PPO", output_dir=None):
+    """Train a Gymnasium-compatible RL policy with Stable-Baselines3; environment must be trusted."""
+    try:
+        import gymnasium as gym
+        from stable_baselines3 import PPO, A2C, DQN, SAC, TD3
+    except ImportError as exc:
+        raise RuntimeError("Install the optional RL extras (gymnasium and stable-baselines3).") from exc
+    algorithms={"PPO":PPO,"A2C":A2C,"DQN":DQN,"SAC":SAC,"TD3":TD3}
+    key=str(algorithm).upper()
+    if key not in algorithms: raise ValueError("Unsupported RL algorithm.")
+    steps=max(100,min(int(total_timesteps),10000000))
+    env=gym.make(str(env_id))
+    try:
+        model=algorithms[key]("MlpPolicy",env,verbose=0)
+        model.learn(total_timesteps=steps)
+        target=str(output_dir or (data_root()/"rl_models"/str(env_id).replace("/","_")))
+        model.save(target)
+        return {"algorithm":key,"environment":str(env_id),"timesteps":steps,"model_path":target}
+    finally:
+        env.close()
