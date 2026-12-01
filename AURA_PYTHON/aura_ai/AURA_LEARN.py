@@ -23,7 +23,7 @@ class AuraLearning:
         result["retrieval"]="AURA_MEMORY"
         return result
     def search_knowledge(self,query,limit=8,domain=None):
-        return MEMORY.search(query,limit,domain)
+        return {"memories": MEMORY.search(query,limit,domain), "graph_nodes": GRAPH.search(query,limit)}
     def ingest_file(self,path,domain="general"): return ingest_file(path,domain)
     def research_url(self,url,domain="general"): return fetch_url(url,domain)
     def add_dataset(self,name,records): return DATASETS.add(name,records)
