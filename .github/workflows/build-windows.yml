@@ -1,0 +1,42 @@
+name: Build AURA AI for Windows
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'desktop-main.cjs'
+      - '03_WINDOWS_DESKTOP/**'
+      - 'package.json'
+      - '.github/workflows/build-windows.yml'
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - name: Checkout source
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check desktop JavaScript
+        run: npm run check:desktop
+      - name: Build installer and portable app
+        run: npm run build:win
+      - name: Verify executable artifacts
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem dist-pc -Filter *.exe -File
+          if ($files.Count -lt 2) { throw "Expected installer and portable EXE; found $($files.Count)." }
+          $files | ForEach-Object { Get-FileHash $_.FullName -Algorithm SHA256 | Format-List }
+      - name: Upload Windows executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: AURA-AI-Windows-0.5.7
+          path: dist-pc/*.exe
+          if-no-files-found: error
+          retention-days: 14
