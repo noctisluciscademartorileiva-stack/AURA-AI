@@ -110,6 +110,7 @@ class MainActivity : Activity() {
         memoryInput = EditText(this).apply { hint = "Añadir un recuerdo para AURA"; setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt()) }
         root.addView(memoryInput, matchWrap())
         root.addView(button("Guardar recuerdo") { addMemory() }, matchWrap())
+        root.addView(button("Borrar todos los recuerdos") { deleteAllMemories() }, matchWrap())
         memoryView = label("Todavía no hay recuerdos.", 12f)
         root.addView(memoryView, matchWrap())
         root.addView(label(ggufName, 12f))
@@ -192,20 +193,37 @@ class MainActivity : Activity() {
         val lines = mutableListOf<String>()
         for (i in 0 until memories.length()) {
             val item = memories.optJSONObject(i) ?: continue
-            lines.add("• " + item.optString("text"))
+            if (item.optString("deletedAt").isBlank()) lines.add("• " + item.optString("text"))
         }
         memoryView.text = if (lines.isEmpty()) "Todavía no hay recuerdos." else lines.joinToString("\n")
     }
+    private fun deleteAllMemories() {
+        val now = java.time.Instant.now().toString()
+        for (i in 0 until memories.length()) memories.optJSONObject(i)?.put("deletedAt", now)
+        localUpdatedAt = System.currentTimeMillis()
+        prefs.edit().putString("memories", memories.toString()).putLong("conversation_updated_at", localUpdatedAt).apply()
+        renderMemories()
+        status.text = "Eliminaciones guardadas y listas para sincronizar."
+    }
+
     private fun mergeMemories(incoming: JSONArray): Boolean {
-        val seen = mutableSetOf<String>()
-        for (i in 0 until memories.length()) seen.add(memories.optJSONObject(i)?.optString("text", "") ?: "")
         var changed = false
         for (i in 0 until incoming.length()) {
             val item = incoming.optJSONObject(i) ?: continue
             val value = item.optString("text").trim()
-            if (value.isNotEmpty() && value.length <= 5000 && !seen.contains(value) && memories.length() < 100) {
-                memories.put(JSONObject().put("text", value).put("createdAt", item.optString("createdAt", "")))
-                seen.add(value)
+            if (value.isEmpty() || value.length > 5000) continue
+            var index = -1
+            for (j in 0 until memories.length()) if (memories.optJSONObject(j)?.optString("text") == value) { index = j; break }
+            val incomingStamp = item.optString("deletedAt").ifBlank { item.optString("createdAt") }
+            val local = if (index >= 0) memories.optJSONObject(index) else null
+            val localStamp = local?.optString("deletedAt").orEmpty().ifBlank { local?.optString("createdAt").orEmpty() }
+            val newer = try { java.time.Instant.parse(incomingStamp).toEpochMilli() > (if (localStamp.isBlank()) 0L else java.time.Instant.parse(localStamp).toEpochMilli()) } catch (_: Exception) { index < 0 }
+            if (index < 0 && memories.length() < 100) {
+                memories.put(JSONObject(item.toString()))
+                changed = true
+            } else if (index >= 0 && newer) {
+                val copy = JSONObject(item.toString())
+                memories.put(index, copy)
                 changed = true
             }
         }
@@ -398,7 +416,7 @@ class MainActivity : Activity() {
                 val conn = (URL("$base/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
                 conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
-                val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
+                val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
                 val systemPrompt = "Eres AURA AI, una única inteligencia compartida entre sus versiones de PC y Android. Mantén la misma identidad, responde en el idioma del usuario y conserva el contexto disponible." + if (memoryContext.isNotBlank()) "\n\nRecuerdos relevantes del usuario (úsalos solo cuando ayuden):\n" + memoryContext else ""
                 val requestMessages = JSONArray().put(JSONObject().put("role", "system").put("content", systemPrompt))
                 for (i in 0 until history.length()) requestMessages.put(history.getJSONObject(i))
