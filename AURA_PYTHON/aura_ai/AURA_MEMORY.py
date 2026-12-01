@@ -1,5 +1,6 @@
 """Persistent knowledge memory with transparent source metadata and lightweight retrieval."""
 import sqlite3, time
+from contextlib import contextmanager
 from .learning_common import data_root
 
 class AuraMemory:
@@ -10,7 +11,17 @@ class AuraMemory:
                 id INTEGER PRIMARY KEY, text TEXT NOT NULL, source TEXT, domain TEXT,
                 created REAL NOT NULL, metadata TEXT NOT NULL DEFAULT '{}')""")
             db.execute("CREATE INDEX IF NOT EXISTS memories_domain ON memories(domain)")
-    def _db(self): return sqlite3.connect(self.path)
+    @contextmanager
+    def _db(self):
+        db = sqlite3.connect(self.path)
+        try:
+            yield db
+            db.commit()
+        except Exception:
+            db.rollback()
+            raise
+        finally:
+            db.close()
     def add(self, text, source="user", domain="general", metadata=None):
         text = str(text or "").strip()
         if not text or len(text) > 2_000_000: raise ValueError("Memory must contain 1-2,000,000 characters.")
