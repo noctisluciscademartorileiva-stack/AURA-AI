@@ -12,7 +12,7 @@ La licencia MIT solo cubre los materiales que el proyecto tiene derecho a licenc
 
 ## Funciones principales
 
-- **Buscador:** abre DuckDuckGo desde AURA. La síntesis integrada de fuentes todavía está pendiente.
+- **Buscador:** consulta DuckDuckGo desde AURA y permite analizar los fragmentos obtenidos con el motor de IA conectado. Las respuestas incluyen referencias numeradas a los resultados; AURA no afirma haber leído páginas completas si solo recibió sus fragmentos.
 - **Companion:** chat con motores locales compatibles y contexto de memoria local.
 - **Creador de apps:** genera proyectos estructurados. En Windows puede guardar archivos y realizar una compilación experimental aislada de proyectos Node.js compatibles con npm y Docker.
 - **Agente Python:** puede ejecutar tareas Python, instalar paquetes en su entorno de trabajo, guardar recuerdos y crear/probar extensiones. El código del agente se ejecuta con los permisos del usuario; no es un sandbox de seguridad fuerte.
