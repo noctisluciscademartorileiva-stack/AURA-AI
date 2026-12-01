@@ -100,8 +100,8 @@ async function generateMedia(kind){
   const data=await response.json();if(!response.ok)throw Error(data.error||'Falló la generación');
   const path=data.result?.image_file||data.result?.video_file||data.result?.path||'';
   $('mediaStatus').textContent='Generación completada. Archivo guardado en el equipo.';
-  const detail=document.createElement('p');detail.className='muted';detail.textContent=path||JSON.stringify(data.result);
-  $('mediaResult').append(detail);
+  const name=path.split(/[\\\\/]/).pop();const detail=document.createElement('p');detail.className='muted';detail.textContent='Archivo: '+(name||JSON.stringify(data.result));$('mediaResult').append(detail);
+  if(name){const url='/api/media/file?name='+encodeURIComponent(name);if(kind==='image'){const preview=document.createElement('img');preview.src=url;preview.alt='Imagen generada por AURA';preview.style.maxWidth='100%';preview.style.borderRadius='12px';$('mediaResult').append(preview)}else{const video=document.createElement('video');video.src=url;video.controls=true;video.style.maxWidth='100%';$('mediaResult').append(video)}}
  }catch(e){$('mediaStatus').textContent='No se pudo generar: '+e.message}
  finally{button.disabled=false}
 }
