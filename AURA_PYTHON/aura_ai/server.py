@@ -6,6 +6,7 @@ from .catalog import list_models
 from .providers import chat, ProviderError
 from .search import search
 from .settings import apply_chat_command, current_limits, save_limits
+from .agent import run_agent, workspace_path
 
 
 def _limit(name, default=0):
@@ -41,10 +42,17 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"data": list_models()})
         if self.path == "/v1/config":
             return self._json(200, {"limits": current_limits()})
+        if self.path == "/v1/agent/status":
+            return self._json(200, {"agent": "AURA Python Agent", "available": True,
+                                    "workspace": str(workspace_path()),
+                                    "tools": ["list_files", "read_file", "write_file", "run_python_tests"]})
         return self._json(404, {"error": "Not found"})
     def do_POST(self):
         try:
             data = self._body()
+            if self.path == "/v1/agent/run":
+                result = run_agent(data.get("goal", ""), data.get("max_steps", 6))
+                return self._json(200, result)
             if self.path == "/v1/config":
                 if "command" in data:
                     answer = apply_chat_command(data.get("command", ""))
