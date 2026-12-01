@@ -6,8 +6,17 @@ from .catalog import list_models
 from .providers import chat, ProviderError
 from .search import search
 
+
+def _limit(name, default=0):
+    try:
+        value = int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        value = default
+    return max(0, value)
+
+
 class Handler(BaseHTTPRequestHandler):
-    server_version = "AURA-AI-Core/0.1"
+    server_version = "AURA-AI-Core/0.2"
     def _json(self, status, payload):
         raw = json.dumps(payload, ensure_ascii=False).encode("utf-8")
         self.send_response(status)
@@ -18,12 +27,15 @@ class Handler(BaseHTTPRequestHandler):
         self.wfile.write(raw)
     def _body(self):
         length = int(self.headers.get("Content-Length", "0"))
-        if length < 0 or length > 1_000_000:
-            raise ValueError("Request body too large.")
+        if length < 0:
+            raise ValueError("Invalid request body length.")
+        cap = _limit("AURA_MAX_HTTP_BODY_BYTES")
+        if cap and length > cap:
+            raise ValueError("Request body exceeds AURA_MAX_HTTP_BODY_BYTES.")
         return json.loads(self.rfile.read(length).decode("utf-8"))
     def do_GET(self):
         if self.path == "/health":
-            return self._json(200, {"app": "AURA AI Python Core", "status": "ok", "version": "0.1.0"})
+            return self._json(200, {"app": "AURA AI Python Core", "status": "ok", "version": "0.2.0"})
         if self.path == "/v1/models":
             return self._json(200, {"data": list_models()})
         return self._json(404, {"error": "Not found"})
@@ -36,9 +48,12 @@ class Handler(BaseHTTPRequestHandler):
                 messages = data.get("messages")
                 if not isinstance(messages, list) or not messages:
                     return self._json(400, {"error": "messages must be a non-empty array"})
+                max_tokens = max(1, int(data.get("max_tokens", 1024)))
+                cap = _limit("AURA_MAX_TOKENS")
+                if cap:
+                    max_tokens = min(max_tokens, cap)
                 return self._json(200, chat(messages, data.get("model", "auto"),
-                                            float(data.get("temperature", 0.7)),
-                                            min(4096, max(1, int(data.get("max_tokens", 1024))))))
+                                            float(data.get("temperature", 0.7)), max_tokens))
             return self._json(404, {"error": "Not found"})
         except ProviderError as exc:
             return self._json(503, {"error": str(exc)})
@@ -47,6 +62,7 @@ class Handler(BaseHTTPRequestHandler):
     def log_message(self, fmt, *args):
         if os.getenv("AURA_LOG", "0") == "1":
             super().log_message(fmt, *args)
+
 
 def serve(host="127.0.0.1", port=8765):
     if host not in ("127.0.0.1", "localhost", "::1") and os.getenv("AURA_ALLOW_REMOTE", "0") != "1":
