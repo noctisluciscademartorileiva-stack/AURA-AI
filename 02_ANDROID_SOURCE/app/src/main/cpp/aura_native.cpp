@@ -57,7 +57,7 @@ Java_ai_aura_mobile_MainActivity_nativeGenerate(JNIEnv* env, jobject, jstring pr
         return env->NewStringUTF("No se pudo tokenizar el mensaje.");
     llama_context_params cp = llama_context_default_params();
     cp.n_ctx = std::min(trained_context, (uint32_t) needed + (uint32_t) output_budget);
-    cp.n_batch = (uint32_t) std::min(needed, 512);
+    cp.n_batch = (uint32_t) needed;
     cp.n_ubatch = (uint32_t) std::min(needed, 256);
     cp.n_threads = std::max(2, (int) std::thread::hardware_concurrency() / 2);
     cp.n_threads_batch = cp.n_threads;
