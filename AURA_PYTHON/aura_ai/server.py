@@ -52,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/agent/status":
             return self._json(200, {"agent": "AURA Python Agent", "available": True,
                                     "workspace": str(workspace_path()),
-                                    "tools": ["list_files", "read_file", "write_file", "create_extension", "run_extension", "list_extensions", "build_app", "run_python", "install_package", "remember", "recall_memory", "run_python_tests", "learning_status", "learn_text", "search_knowledge", "add_dataset", "evaluate_model", "training_capabilities", "register_model", "propose_evolution", "register_multimodal_asset", "add_knowledge_node", "add_knowledge_relation", "search_knowledge_graph", "research_url", "ingest_learning_file", "image_caption", "transcribe_audio", "text_to_speech", "text_to_audio", "extract_video_frames", "save_generated_video"], "self_development": True, "streaming": True})
+                                    "tools": ["list_files", "read_file", "write_file", "create_extension", "run_extension", "list_extensions", "build_app", "run_python", "install_package", "remember", "recall_memory", "run_python_tests", "learning_status", "learn_text", "search_knowledge", "semantic_search", "add_dataset", "evaluate_model", "training_capabilities", "register_model", "propose_evolution", "register_multimodal_asset", "add_knowledge_node", "add_knowledge_relation", "search_knowledge_graph", "research_url", "ingest_learning_file", "image_caption", "transcribe_audio", "text_to_speech", "text_to_audio", "extract_video_frames", "save_generated_video"], "self_development": True, "streaming": True})
         return self._json(404, {"error": "Not found"})
     def do_POST(self):
         try:
@@ -67,6 +67,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, AURA_LEARN.research_url(data.get("url", ""), data.get("domain", "general")))
             if self.path == "/v1/learning/ingest":
                 return self._json(200, AURA_LEARN.learn_text(data.get("text", ""), data.get("source", "user-provided"), data.get("domain", "general")))
+            if self.path == "/v1/learning/semantic-search":
+                return self._json(200, {"results": AURA_LEARN.semantic_search(data.get("query", ""), data.get("model_path"), data.get("limit", 8))})
             if self.path == "/v1/learning/search":
                 return self._json(200, {"results": AURA_LEARN.search_knowledge(data.get("query", ""), data.get("limit", 8), data.get("domain"))})
             if self.path == "/v1/learning/datasets":
