@@ -1,7 +1,7 @@
 """Unified continuous-learning orchestrator for AURA."""
 from .AURA_MEMORY import MEMORY
 from .AURA_DATASET import DATASETS
-from .AURA_RESEARCH import ingest_text, ingest_file, fetch_url
+from .AURA_RESEARCH import ingest_text, ingest_file, fetch_url, research_query
 from .AURA_TRAIN import capabilities as training_capabilities
 from .AURA_MODEL_MANAGER import MODELS
 from .AURA_MULTIMODAL import MULTIMODAL
@@ -28,6 +28,7 @@ class AuraLearning:
         return {"memories": MEMORY.search(query,limit,domain), "graph_nodes": GRAPH.search(query,limit)}
     def ingest_file(self,path,domain="general"): return ingest_file(path,domain)
     def research_url(self,url,domain="general"): return fetch_url(url,domain)
+    def research_query(self,query,pages=1,per_page=10,domain="general"): return research_query(query,pages,per_page,domain)
     def add_dataset(self,name,records): return DATASETS.add(name,records)
     def evaluate(self,name,metrics,notes="",baseline=None): return EVALUATION.record(name,metrics,notes,baseline)
     def add_graph_node(self,node_id,label,kind="concept",source="user"):
