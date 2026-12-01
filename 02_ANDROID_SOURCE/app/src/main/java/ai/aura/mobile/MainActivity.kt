@@ -499,7 +499,7 @@ class MainActivity : Activity() {
             try {
                 if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
                 Python.getInstance().getModule("aura_ai.android_bridge")
-                    .callAttr("start", endpoint.text.toString(), model.text.toString())
+                    .callAttr("start", endpoint.text.toString(), model.text.toString(), java.io.File(applicationContext.filesDir, "aura").absolutePath)
                 runOnUiThread { status.text = "Núcleo Python AURA integrado y listo." }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Núcleo Python: ${e.message}" }
@@ -511,6 +511,19 @@ class MainActivity : Activity() {
         if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
         Python.getInstance().getModule("aura_ai.android_bridge")
             .callAttr("configure", endpoint.text.toString(), model.text.toString())
+    }
+
+    private fun applyLimitChatCommand(command: String): String? {
+        val conn = (URL("http://127.0.0.1:8765/v1/config").openConnection() as HttpURLConnection)
+        conn.requestMethod = "POST"; conn.connectTimeout = 5000; conn.readTimeout = 10000
+        conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
+        val payload = JSONObject().put("command", command)
+        conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val data = JSONObject(stream.bufferedReader().use { it.readText() }); conn.disconnect()
+        if (code !in 200..299) throw IllegalStateException(data.optString("error", "No se pudo cambiar la configuración"))
+        return if (data.optBoolean("matched", false)) data.optString("message") else null
     }
 
     private fun searchWithPython(query: String): String {
@@ -560,6 +573,9 @@ class MainActivity : Activity() {
         status.text = "AURA está pensando…"
         io.execute {
             val answer = try {
+                configurePythonCore()
+                val settingsReply = applyLimitChatCommand(prompt)
+                if (settingsReply != null) settingsReply else {
                 val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
                 val modeInstruction = if (activeMode == "creator") "Actúa como el modo Creador de Aplicaciones de AURA. Diseña soluciones completas, propone arquitectura, estructura de carpetas y archivos, escribe código ejecutable y da instrucciones de compilación. No afirmes haber creado archivos que no hayas generado." else "Actúa como AURA Companion: conversa de forma útil, cálida y honesta."
                 val systemText = "Eres AURA AI. Responde en español. " + modeInstruction + "\nRecuerdos útiles:\n" + memoryContext
@@ -589,6 +605,7 @@ class MainActivity : Activity() {
                 val body = stream.bufferedReader().use { it.readText() }
                 if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP ${conn.responseCode}: $body")
                 JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "Sin respuesta")
+                }
                 }
             } catch (e: Exception) { "No pude conectar con el motor: ${e.message}" }
             runOnUiThread { addMessage("AURA", answer); status.text = "Listo"; sendButton.isEnabled = true }
