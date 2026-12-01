@@ -28,7 +28,13 @@ class AuraLearning:
     def research_url(self,url,domain="general"): return fetch_url(url,domain)
     def add_dataset(self,name,records): return DATASETS.add(name,records)
     def evaluate(self,name,metrics,notes="",baseline=None): return EVALUATION.record(name,metrics,notes,baseline)
-    def add_graph_node(self,node_id,label,kind="concept",source="user"):\n        return GRAPH.add_node(node_id,label,kind,source)\n    def add_graph_edge(self,source_id,relation,target_id,source_ref="user"):\n        return GRAPH.add_edge(source_id,relation,target_id,source_ref)\n    def graph_context(self,node_id,depth=1,limit=100):\n        return GRAPH.neighborhood(node_id,depth,limit)\n    def summary(self):
+    def add_graph_node(self,node_id,label,kind="concept",source="user"):
+        return GRAPH.add_node(node_id,label,kind,source)
+    def add_graph_edge(self,source_id,relation,target_id,source_ref="user"):
+        return GRAPH.add_edge(source_id,relation,target_id,source_ref)
+    def graph_context(self,node_id,depth=1,limit=100):
+        return GRAPH.neighborhood(node_id,depth,limit)
+    def summary(self):
         return {"memory_items":MEMORY.count(),"datasets":len(DATASETS.list()),"models":len(MODELS.list()),
                 "evaluation_runs":len(EVALUATION.list()),"evolution_proposals":len(EVOLUTION.list())}
 AURA_LEARN=AuraLearning()
