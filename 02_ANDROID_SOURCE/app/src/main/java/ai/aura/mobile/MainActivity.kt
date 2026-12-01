@@ -212,22 +212,36 @@ class MainActivity : Activity() {
         val uri: Uri = data?.data ?: return
         if (requestCode == IMPORT_CONVERSATION) {
             try {
-                val root = contentResolver.openInputStream(uri)?.bufferedReader()?.use { JSONObject(it.readText()) }
-                    ?: throw IllegalArgumentException("No se pudo leer el archivo")
+                val raw = contentResolver.openInputStream(uri)?.use { stream ->
+                    val bytes = stream.readBytes()
+                    require(bytes.size <= 5 * 1024 * 1024) { "El archivo supera el límite de 5 MB" }
+                    String(bytes, Charsets.UTF_8)
+                } ?: throw IllegalArgumentException("No se pudo leer el archivo")
+                val root = JSONObject(raw)
                 require(root.optString("schema") == "aura-conversation-v1") { "Formato de conversación no compatible" }
-                val imported = root.optJSONArray("messages") ?: JSONArray()
-                while (history.length() > 0) history.remove(0)
-                messages.removeAllViews()
+                require(root.optString("productId") == "aura-ai") { "El archivo no pertenece a AURA AI" }
+                val imported = root.optJSONArray("messages") ?: throw IllegalArgumentException("Falta la lista de mensajes")
+                require(imported.length() <= 500) { "La conversación supera los 500 mensajes permitidos" }
+                val validated = JSONArray()
                 for (i in 0 until imported.length()) {
-                    val item = imported.getJSONObject(i)
+                    val item = imported.optJSONObject(i) ?: throw IllegalArgumentException("Mensaje inválido en la posición ${i + 1}")
                     val role = item.optString("role")
                     val content = item.optString("content")
-                    if (role in listOf("user", "assistant") && content.isNotBlank()) {
-                        history.put(JSONObject().put("role", role).put("content", content))
-                        val who = if (role == "user") "Tú" else "AURA"
-                        val view = TextView(this).apply { text = "$who: $content"; textSize = 15f; setTextColor(0xFFF2F3FA.toInt()); setPadding(8,8,8,8) }
-                        messages.addView(view)
+                    require(role in listOf("user", "assistant") && content.isNotBlank() && content.length <= 100000) {
+                        "Mensaje inválido o demasiado largo en la posición ${i + 1}"
                     }
+                    validated.put(JSONObject().put("role", role).put("content", content))
+                }
+                while (history.length() > 0) history.remove(0)
+                messages.removeAllViews()
+                for (i in 0 until validated.length()) {
+                    val item = validated.getJSONObject(i)
+                    val role = item.getString("role")
+                    val content = item.getString("content")
+                    history.put(item)
+                    val who = if (role == "user") "Tú" else "AURA"
+                    val view = TextView(this).apply { text = "$who: $content"; textSize = 15f; setTextColor(0xFFF2F3FA.toInt()); setPadding(8,8,8,8) }
+                    messages.addView(view)
                 }
                 localUpdatedAt = System.currentTimeMillis()
                 prefs.edit().putString("history", history.toString()).putLong("conversation_updated_at", localUpdatedAt).apply()
