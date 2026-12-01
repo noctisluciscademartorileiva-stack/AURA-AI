@@ -87,7 +87,27 @@ Esta es una primera versión funcional del agente, no una AGI ni una IA que se e
 
 El número de pasos por ejecución se puede solicitar entre 1 y 12; el límite protege contra bucles infinitos y consumo accidental. La memoria, el hardware, el proveedor y el modelo siguen imponiendo límites reales.
 
-### Licencias
+#### Extensiones persistentes y reconstrucción de instaladores
+
+El agente dispone de las herramientas `create_extension`, `list_extensions` y `run_extension`. Las extensiones se guardan como archivos Python en `extensions/` dentro del espacio de trabajo persistente de AURA, se pueden enumerar y volver a cargar en ejecuciones posteriores. Antes de sobrescribir una extensión se conserva una copia de respaldo. Ejecutarlas equivale a ejecutar código local con los permisos del usuario: instala y usa solo extensiones de confianza.
+
+También existe la herramienta explícita `build_app{target}` para reconstruir desde un checkout local completo del repositorio. Configura `AURA_PROJECT_ROOT` con la ruta absoluta a la raíz del repositorio AURA:
+- `build_app` con target `android`: ejecuta `assembleDebug` y comprueba que exista el APK debug.
+- target `windows`: ejecuta el script `npm run build:win` y genera los paquetes Windows definidos en `package.json`.
+- target `both`: intenta ambos builds disponibles en el equipo.
+
+El build Windows requiere Windows, Node.js/npm y las dependencias del proyecto. El build Android requiere JDK 17, Android SDK, Android SDK Build Tools y Gradle o un Gradle Wrapper configurado. Si faltan herramientas o el proyecto fuente no está presente, AURA devuelve un error en lugar de fingir que compiló. Esta función no instala automáticamente el APK/EXE ni sustituye una versión ya instalada. La compilación en Android no puede producir un EXE Windows, y la compilación Windows necesita el toolchain Android para generar APK.
+
+Ejemplos desde el chat:
+- «AURA ejecuta: guarda una extensión Python llamada conversor que convierta unidades y añade pruebas».
+- «AURA ejecuta: enumera mis extensiones y ejecuta conversor.convertir con estos argumentos».
+- «AURA ejecuta: reconstruye el APK de Android».
+- «AURA ejecuta: reconstruye el EXE de Windows».
+- «AURA ejecuta: reconstruye APK y EXE».
+
+El modo de autodesarrollo puede crear y probar extensiones, pero no debe modificar silenciosamente el código fuente central ni publicar instaladores. Revisa los cambios y los resultados de build antes de distribuirlos.
+
+## Licencias
 
 El repositorio mantiene MIT, tal como se había confirmado anteriormente. MIT permite usar, modificar, distribuir y vender el código, conservando el aviso de copyright y licencia. No existe una forma legítima de borrar las licencias de bibliotecas, modelos o pesos de terceros: cada componente conserva sus propios términos. AURA no descarga ni incorpora pesos automáticamente.
 
