@@ -18,6 +18,10 @@ def _config_path():
     root.mkdir(parents=True, exist_ok=True)
     return root / "limits.json"
 
+def set_config_dir(path):
+    os.environ['AURA_CONFIG_DIR'] = str(path)
+    load_limits()
+
 def load_limits():
     try:
         data = json.loads(_config_path().read_text(encoding="utf-8"))
