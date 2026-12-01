@@ -52,7 +52,7 @@ jobs:
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:
-          name: AURA-AI-Android-0.1.0-debug
+          name: AURA-AI-Android-0.1.1-debug
           path: 02_ANDROID_SOURCE/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 14
