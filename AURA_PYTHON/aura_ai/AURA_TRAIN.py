@@ -157,6 +157,7 @@ def train_transformer_lora_from_files(model_path, dataset_path, output_dir, toke
 
 def fit_sklearn_builtin(estimator_name, features, labels=None, output_path=None):
     """Select from a small allowlist of sklearn estimators and save the fitted artifact."""
+    from pathlib import Path
     try:
         from sklearn.linear_model import LogisticRegression
         from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor, IsolationForest
