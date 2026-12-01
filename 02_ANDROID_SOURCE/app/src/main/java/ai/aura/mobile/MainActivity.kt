@@ -18,6 +18,8 @@ import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
 import java.util.concurrent.Executors
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 class MainActivity : Activity() {
     private external fun nativeRuntimeVersion(): String
@@ -36,6 +38,8 @@ class MainActivity : Activity() {
     private lateinit var messages: LinearLayout
     private lateinit var input: EditText
     private var ggufName = "Ningún GGUF seleccionado"
+    private var pendingProjectFiles: List<Pair<String, String>> = emptyList()
+    private var pendingProjectName: String = "AURA-Proyecto"
     private val history = JSONArray()
     private lateinit var sendButton: Button
     private lateinit var syncAddress: EditText
@@ -49,7 +53,7 @@ class MainActivity : Activity() {
     private val prefs by lazy { getSharedPreferences("aura_chat", MODE_PRIVATE) }
     private val candidates = listOf(8080, 1234, 11434, 4891, 1337, 5001)
 
-    companion object { private const val PICK_GGUF = 41; private const val IMPORT_CONVERSATION = 42; private const val EXPORT_CONVERSATION = 43 }
+    companion object { private const val PICK_GGUF = 41; private const val IMPORT_CONVERSATION = 42; private const val EXPORT_CONVERSATION = 43; private const val EXPORT_PROJECT = 44 }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -132,6 +136,7 @@ class MainActivity : Activity() {
         actions.addView(button("Borrar chat") { clearConversation() }, weightWrap())
         actions.addView(button("Importar") { importConversation() }, weightWrap())
         actions.addView(button("Exportar") { exportConversation() }, weightWrap())
+        actions.addView(button("Exportar proyecto ZIP") { exportGeneratedProject() }, weightWrap())
         root.addView(actions)
         root.addView(label("Sincronización con tu PC (misma Wi-Fi)", 13f))
         syncAddress = EditText(this).apply { setSingleLine(); hint = "http://IP-DE-TU-PC:47832"; setText(prefs.getString("sync_address", "")); setTextColor(0xFFFFFFFF.toInt()); setHintTextColor(0xFF9CA3B8.toInt()) }
@@ -324,6 +329,56 @@ class MainActivity : Activity() {
         startActivityForResult(intent, IMPORT_CONVERSATION)
     }
 
+    private fun exportGeneratedProject() {
+        if (pendingProjectFiles.isEmpty()) {
+            status.text = "Primero cambia a Crear apps y solicita un proyecto. AURA validará los archivos antes de habilitar la exportación."
+            return
+        }
+        val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply {
+            addCategory(Intent.CATEGORY_OPENABLE)
+            type = "application/zip"
+            putExtra(Intent.EXTRA_TITLE, "${pendingProjectName}.zip")
+        }
+        startActivityForResult(intent, EXPORT_PROJECT)
+    }
+
+    private fun validateAndPrepareProject(rawAnswer: String): String {
+        val cleaned = rawAnswer.trim()
+            .removePrefix("```json").removePrefix("```").removeSuffix("```").trim()
+        val project = JSONObject(cleaned)
+        val rawName = project.optString("name", "AURA-Proyecto")
+        val safeName = rawName.replace(Regex("[^A-Za-z0-9_-]+"), "-").trim('-').take(48).ifBlank { "AURA-Proyecto" }
+        val sourceFiles = project.optJSONArray("files") ?: throw IllegalArgumentException("El JSON no contiene la lista files.")
+        require(sourceFiles.length() in 1..25) { "Se permiten de 1 a 25 archivos por proyecto." }
+        val validated = mutableListOf<Pair<String, String>>()
+        val seen = mutableSetOf<String>()
+        var totalBytes = 0
+        for (i in 0 until sourceFiles.length()) {
+            val item = sourceFiles.optJSONObject(i) ?: throw IllegalArgumentException("Archivo ${i + 1} inválido.")
+            val path = item.optString("path").replace('\\', '/')
+            val content = item.optString("content")
+            val parts = path.split('/')
+            require(path.isNotBlank() && !path.startsWith("/") && !Regex("^[A-Za-z]:").containsMatchIn(path) &&
+                parts.none { it.isBlank() || it == "." || it == ".." || it.endsWith(".") || it.endsWith(" ") || it.any { ch -> ch in "<>:\"|?*" || ch.code < 32 } }) {
+                "Ruta no permitida: $path"
+            }
+            require(!Regex("(?i)\\.(exe|dll|msi|bat|cmd|ps1|com|scr|lnk)$").containsMatchIn(path)) { "Tipo de archivo bloqueado: $path" }
+            require(seen.add(path.lowercase())) { "Ruta duplicada: $path" }
+            val bytes = content.toByteArray(Charsets.UTF_8).size
+            require(bytes <= 500_000) { "El archivo supera 500 KB: $path" }
+            totalBytes += bytes
+            require(totalBytes <= 8_000_000) { "El proyecto supera 8 MB." }
+            validated.add(path to content)
+        }
+        val instructions = project.optString("instructions").takeIf { it.isNotBlank() }
+        val tests = project.optString("tests").takeIf { it.isNotBlank() }
+        if (instructions != null) validated.add("AURA-INSTRUCCIONES.txt" to instructions)
+        if (tests != null) validated.add("AURA-PRUEBAS.txt" to tests)
+        pendingProjectName = safeName
+        pendingProjectFiles = validated
+        return "Proyecto estructurado y validado: $safeName · ${validated.size} archivos · ${totalBytes} bytes de código. Pulsa ‘Exportar proyecto ZIP’ para guardarlo. AURA no afirma que lo haya compilado ni probado."
+    }
+
     private fun exportConversation() {
         val intent = Intent(Intent.ACTION_CREATE_DOCUMENT).apply { addCategory(Intent.CATEGORY_OPENABLE); type = "application/json"; putExtra(Intent.EXTRA_TITLE, "AURA_conversation.json") }
         startActivityForResult(intent, EXPORT_CONVERSATION)
@@ -371,6 +426,23 @@ class MainActivity : Activity() {
                 prefs.edit().putString("history", history.toString()).putLong("conversation_updated_at", localUpdatedAt).apply()
                 status.text = "Conversación importada: ${history.length()} mensajes"
             } catch (e: Exception) { status.text = "No se pudo importar: ${e.message}" }
+            return
+        }
+        if (requestCode == EXPORT_PROJECT) {
+            try {
+                val files = pendingProjectFiles
+                require(files.isNotEmpty()) { "No hay ningún proyecto validado para exportar." }
+                contentResolver.openOutputStream(uri)?.use { output ->
+                    ZipOutputStream(output).use { zip ->
+                        for ((path, content) in files) {
+                            zip.putNextEntry(ZipEntry(path))
+                            zip.write(content.toByteArray(Charsets.UTF_8))
+                            zip.closeEntry()
+                        }
+                    }
+                } ?: throw IllegalArgumentException("No se pudo crear el archivo ZIP")
+                status.text = "Proyecto ${pendingProjectName} exportado con ${files.size} archivos. Aún debes compilarlo con su herramienta correspondiente."
+            } catch (e: Exception) { status.text = "No se pudo exportar el proyecto: ${e.message}" }
             return
         }
         if (requestCode == EXPORT_CONVERSATION) {
@@ -617,6 +689,7 @@ class MainActivity : Activity() {
         sendButton.isEnabled = false
         status.text = "AURA está pensando…"
         io.execute {
+            val requestedMode = activeMode
             val answer = try {
                 configurePythonCore()
                 val agentGoal = if (prompt.startsWith("AURA ejecuta:", ignoreCase = true)) prompt.substringAfter(":").trim() else prompt
@@ -686,7 +759,13 @@ class MainActivity : Activity() {
                 }
                 }
             } catch (e: Exception) { "No pude conectar con el motor: ${e.message}" }
-            runOnUiThread { addMessage("AURA", answer); status.text = "Listo"; sendButton.isEnabled = true }
+            val finalAnswer = if (requestedMode == "creator" && !answer.startsWith("No pude conectar")) {
+                try { validateAndPrepareProject(answer) } catch (e: Exception) {
+                    pendingProjectFiles = emptyList()
+                    "El proyecto no pasó la validación JSON/archivos: ${e.message}. Vuelve a pedirlo con menos archivos o una estructura más simple."
+                }
+            } else answer
+            runOnUiThread { addMessage("AURA", finalAnswer); status.text = "Listo"; sendButton.isEnabled = true }
         }
     }
 
