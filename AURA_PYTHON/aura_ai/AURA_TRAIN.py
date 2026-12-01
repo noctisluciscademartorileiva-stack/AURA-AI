@@ -94,7 +94,11 @@ def train_mlp_classifier(features, labels, hidden_sizes=(128,64), epochs=5, batc
             optimizer.zero_grad(); loss=criterion(model(batch_x),batch_y); loss.backward(); optimizer.step()
             total += float(loss.item())*len(batch_x); count += len(batch_x)
         history.append({"epoch":epoch+1,"loss":total/max(1,count)})
-    target=output_path or (data_root()/"models"/"aura_mlp_classifier.pt")\n    from pathlib import Path\n    target=Path(target).expanduser().resolve(); target.parent.mkdir(parents=True,exist_ok=True)\n    torch.save({"state_dict":model.state_dict(),"input_features":int(x.shape[1]),"hidden_sizes":sizes,"classes":classes},target)\n    return {"model_path":str(target),"device":selected,"classes":classes,"history":history}
+    target=output_path or (data_root()/"models"/"aura_mlp_classifier.pt")
+    from pathlib import Path
+    target=Path(target).expanduser().resolve(); target.parent.mkdir(parents=True,exist_ok=True)
+    torch.save({"state_dict":model.state_dict(),"input_features":int(x.shape[1]),"hidden_sizes":sizes,"classes":classes},target)
+    return {"model_path":str(target),"device":selected,"classes":classes,"history":history}
 
 def train_reinforcement_agent(env_id, total_timesteps=10000, algorithm="PPO", output_dir=None):
     """Train a Gymnasium-compatible RL policy with Stable-Baselines3; environment must be trusted."""
