@@ -82,3 +82,22 @@ class AgentTests(unittest.TestCase):
                 self.assertEqual(result["status"], "completed")
                 self.assertTrue(os.path.isfile(os.path.join(directory, "answer.txt")))
                 self.assertEqual(len(result["steps"]), 1)
+
+
+class AgentMemoryTests(unittest.TestCase):
+    def test_agent_memory_persists_and_can_be_recalled(self):
+        from aura_ai.agent_memory import remember, recall
+        with tempfile.TemporaryDirectory() as directory:
+            saved = remember(directory, "The user prefers open local models.", "preference")
+            self.assertTrue(saved["saved"])
+            self.assertEqual(saved["count"], 1)
+            self.assertEqual(recall(directory, "local models")[0]["category"], "preference")
+            self.assertEqual(len(recall(directory, "missing")), 0)
+
+    def test_agent_memory_rejects_empty_and_oversized_notes(self):
+        from aura_ai.agent_memory import remember
+        with tempfile.TemporaryDirectory() as directory:
+            with self.assertRaises(ValueError):
+                remember(directory, "")
+            with self.assertRaises(ValueError):
+                remember(directory, "x" * 4001)
