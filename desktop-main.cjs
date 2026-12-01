@@ -16,7 +16,7 @@ let server, mainWindow, appOrigin;
 function contentSecurityPolicy() {
   return [
     "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
-    "connect-src 'self' http://127.0.0.1:8080 http://localhost:8080",
+    "connect-src 'self' http://127.0.0.1:* http://localhost:*",
     "img-src 'self' data:", "object-src 'none'", "base-uri 'none'",
     "form-action 'none'", "frame-ancestors 'none'"
   ].join('; ');
