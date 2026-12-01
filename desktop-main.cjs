@@ -1,100 +1,14 @@
 'use strict';
-const { app, BrowserWindow, dialog, shell } = require('electron');
-const http = require('node:http');
-const fs = require('node:fs');
-const path = require('node:path');
-
-const HOST = '127.0.0.1';
-const WEB_ROOT = path.resolve(__dirname, '03_WINDOWS_DESKTOP');
-const MIME = {
-  '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8',
-  '.css': 'text/css; charset=utf-8', '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon'
-};
-let server, mainWindow, appOrigin;
-
-function contentSecurityPolicy() {
-  return [
-    "default-src 'self'", "script-src 'self'", "style-src 'self' 'unsafe-inline'",
-    "connect-src 'self' http://127.0.0.1:* http://localhost:*",
-    "img-src 'self' data:", "object-src 'none'", "base-uri 'none'",
-    "form-action 'none'", "frame-ancestors 'none'"
-  ].join('; ');
-}
-
-function startLocalServer() {
-  return new Promise((resolve, reject) => {
-    server = http.createServer((req, res) => {
-      const headers = { 'X-Content-Type-Options': 'nosniff' };
-      if (req.method !== 'GET' && req.method !== 'HEAD') {
-        res.writeHead(405, { ...headers, 'Content-Type': 'text/plain; charset=utf-8', Allow: 'GET, HEAD' });
-        return res.end('Method Not Allowed');
-      }
-      let pathname;
-      try { pathname = decodeURIComponent(new URL(req.url, appOrigin).pathname); }
-      catch { res.writeHead(400, headers); return res.end('Bad Request'); }
-      if (pathname === '/health') {
-        res.writeHead(200, { ...headers, 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-        return res.end(JSON.stringify({ app: 'AURA AI', status: 'ok' }));
-      }
-      if (pathname === '/') pathname = '/index.html';
-      const candidate = path.resolve(WEB_ROOT, `.${pathname}`);
-      if (!candidate.startsWith(WEB_ROOT + path.sep) || !fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) {
-        res.writeHead(404, { ...headers, 'Content-Type': 'text/plain; charset=utf-8' });
-        return res.end('Not Found');
-      }
-      res.writeHead(200, {
-        ...headers, 'Content-Type': MIME[path.extname(candidate).toLowerCase()] || 'application/octet-stream',
-        'Referrer-Policy': 'no-referrer', 'Cache-Control': 'no-store',
-        'Content-Security-Policy': contentSecurityPolicy()
-      });
-      if (req.method === 'HEAD') return res.end();
-      const stream = fs.createReadStream(candidate);
-      stream.on('error', () => { if (!res.headersSent) res.writeHead(500); res.end('Internal Server Error'); });
-      stream.pipe(res);
-    });
-    server.once('error', reject);
-    server.listen(0, HOST, () => {
-      appOrigin = `http://${HOST}:${server.address().port}`;
-      resolve();
-    });
-  });
-}
-
-async function createWindow() {
-  mainWindow = new BrowserWindow({
-    width: 1440, height: 940, minWidth: 900, minHeight: 640,
-    title: 'AURA AI', backgroundColor: '#10131d', autoHideMenuBar: true,
-    webPreferences: {
-      nodeIntegration: false, contextIsolation: true, sandbox: true,
-      webviewTag: false, devTools: !app.isPackaged
-    }
-  });
-  mainWindow.webContents.setWindowOpenHandler(({ url }) => {
-    try {
-      const target = new URL(url);
-      if (target.protocol === 'https:' || target.protocol === 'http:') shell.openExternal(target.href);
-    } catch {}
-    return { action: 'deny' };
-  });
-  mainWindow.webContents.on('will-navigate', (event, url) => {
-    if (!url.startsWith(`${appOrigin}/`)) event.preventDefault();
-  });
-  await mainWindow.loadURL(`${appOrigin}/`);
-  mainWindow.on('closed', () => { mainWindow = null; });
-}
-
-app.whenReady().then(async () => {
-  try { await startLocalServer(); await createWindow(); }
-  catch (error) {
-    await dialog.showMessageBox({
-      type: 'error', title: 'AURA AI no pudo iniciar',
-      message: 'No se pudo iniciar el servidor local de AURA AI.',
-      detail: `${error.message}\n\nCierra otras instancias de AURA AI y vuelve a intentarlo.`
-    });
-    app.quit();
-  }
-});
-app.on('activate', () => { if (BrowserWindow.getAllWindows().length === 0 && server) createWindow(); });
-app.on('before-quit', () => { if (server) server.close(); });
-app.on('window-all-closed', () => { if (process.platform !== 'darwin') app.quit(); });
+const {app,BrowserWindow,dialog,shell}=require('electron');
+const http=require('node:http'),fs=require('node:fs'),path=require('node:path');
+const HOST='127.0.0.1',WEB_ROOT=path.resolve(__dirname,'03_WINDOWS_DESKTOP'),ALLOWED_PORTS=new Set([8080,1234,11434,4891,1337,5001,5000]);
+const MIME={'.html':'text/html; charset=utf-8','.js':'text/javascript; charset=utf-8','.css':'text/css; charset=utf-8','.json':'application/json; charset=utf-8','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon'};
+let server,mainWindow,appOrigin;
+function csp(){return ["default-src 'self'","script-src 'self'","style-src 'self' 'unsafe-inline'","connect-src 'self' https://duckduckgo.com","img-src 'self' data:","object-src 'none'","base-uri 'none'","form-action 'none'","frame-ancestors 'none'"].join('; ')}
+function json(res,status,obj){res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(obj))}
+function body(req,limit=1048576){return new Promise((resolve,reject)=>{let n=0,a=[];req.on('data',b=>{n+=b.length;if(n>limit){reject(Error('Body too large'));req.destroy()}else a.push(b)});req.on('end',()=>resolve(Buffer.concat(a).toString('utf8')));req.on('error',reject)})}
+function proxy(req,res){(async()=>{let x;try{x=JSON.parse(await body(req))}catch{return json(res,400,{error:'Invalid request'})}const port=Number(x.port),p=String(x.path||''),method=String(x.method||'GET').toUpperCase();if(!ALLOWED_PORTS.has(port)||!/^\/(v1\/(models|chat\/completions)|api\/(tags|chat))$/.test(p)||!['GET','POST'].includes(method))return json(res,400,{error:'Target not allowed'});const payload=method==='POST'?JSON.stringify(x.body||{}):null,headers={Accept:'application/json'};if(payload)headers['Content-Type']='application/json';if(typeof x.authorization==='string'&&x.authorization.length<=512&&x.authorization)headers.Authorization='Bearer '+x.authorization;const up=http.request({host:'127.0.0.1',port,path:p,method,headers,timeout:method==='POST'?125000:2500},r=>{let n=0,a=[];r.on('data',b=>{n+=b.length;if(n>5242880){up.destroy(Error('Response too large'));return}a.push(b)});r.on('end',()=>{res.writeHead(r.statusCode||502,{'Content-Type':r.headers['content-type']||'application/json','Cache-Control':'no-store'});res.end(Buffer.concat(a))})});up.on('timeout',()=>up.destroy(Error('Engine timeout')));up.on('error',e=>{if(!res.headersSent)json(res,502,{error:e.message})});if(payload)up.write(payload);up.end()})().catch(e=>{if(!res.headersSent)json(res,500,{error:e.message})})}
+function startServer(){return new Promise((resolve,reject)=>{server=http.createServer((req,res)=>{let p;try{p=decodeURIComponent(new URL(req.url,appOrigin).pathname)}catch{return res.writeHead(400).end()}if(p==='/api/engine'&&req.method==='POST')return proxy(req,res);if(req.method!=='GET'&&req.method!=='HEAD')return res.writeHead(405,{Allow:'GET, HEAD, POST'}).end();if(p==='/health')return json(res,200,{app:'AURA AI',status:'ok'});if(p==='/')p='/index.html';const f=path.resolve(WEB_ROOT,'.'+p);if(!f.startsWith(WEB_ROOT+path.sep)||!fs.existsSync(f)||!fs.statSync(f).isFile())return res.writeHead(404).end();res.writeHead(200,{'Content-Type':MIME[path.extname(f).toLowerCase()]||'application/octet-stream','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Content-Security-Policy':csp()});if(req.method==='HEAD')return res.end();fs.createReadStream(f).pipe(res)});server.once('error',reject);server.listen(0,HOST,()=>{appOrigin='http://'+HOST+':'+server.address().port;resolve()})})}
+async function createWindow(){mainWindow=new BrowserWindow({width:1440,height:940,minWidth:900,minHeight:640,title:'AURA AI',backgroundColor:'#10131d',autoHideMenuBar:true,webPreferences:{nodeIntegration:false,contextIsolation:true,sandbox:true,webviewTag:false,devTools:!app.isPackaged}});mainWindow.webContents.setWindowOpenHandler(({url})=>{try{const u=new URL(url);if(['https:','http:'].includes(u.protocol))shell.openExternal(u.href)}catch{}return{action:'deny'}});mainWindow.webContents.on('will-navigate',(e,url)=>{if(!url.startsWith(appOrigin+'/'))e.preventDefault()});await mainWindow.loadURL(appOrigin+'/');mainWindow.on('closed',()=>mainWindow=null)}
+app.whenReady().then(async()=>{try{await startServer();await createWindow()}catch(e){await dialog.showMessageBox({type:'error',title:'AURA AI no pudo iniciar',message:'No se pudo iniciar el servidor local.',detail:e.message});app.quit()}});
+app.on('activate',()=>{if(BrowserWindow.getAllWindows().length===0&&server)createWindow()});app.on('before-quit',()=>{if(server)server.close()});app.on('window-all-closed',()=>{if(process.platform!=='darwin')app.quit()});
