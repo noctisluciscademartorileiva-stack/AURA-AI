@@ -82,10 +82,6 @@ class AuraMultimodal:
         output=Path(output_path).expanduser().resolve(); output.parent.mkdir(parents=True,exist_ok=True)
         imageio.mimsave(str(output),frames,fps=max(1,min(int(fps),60)))
         return {"video_file":str(output),"frames":len(frames)}
-MULTIMODAL=AuraMultimodal()
-
-MULTIMODAL=AuraMultimodal()
-
     def generate_image(self,model,prompt,output_path,local_files_only=True):
         try:
             import torch
@@ -113,4 +109,4 @@ MULTIMODAL=AuraMultimodal()
         if not frames: raise RuntimeError("The selected diffusion pipeline did not return video frames.")
         return self.save_generated_video(frames,output_path,fps)
 
-
+MULTIMODAL=AuraMultimodal()
