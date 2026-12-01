@@ -38,11 +38,11 @@ El servidor enlaza a localhost por defecto. No lo publiques directamente en Inte
 
 ## Límites y rendimiento
 
-Por defecto, AURA no impone un máximo propio a páginas de búsqueda, resultados por página, bytes de respuesta, tamaño del cuerpo HTTP ni tokens de salida. El Modo de búsqueda ilimitado puede activarse por chat; quita solo los topes propios de búsqueda y conserva los límites de tokens del chat. La app solicita 8192 tokens de salida inicialmente y permite cambiar la cantidad por solicitud; el servidor/modelo puede admitir menos o más. En Windows y Android puedes elegir páginas, resultados por página y tokens solicitados.
+Por defecto, AURA no impone un máximo propio a páginas de búsqueda, resultados por página, bytes de respuesta, tamaño del cuerpo HTTP ni tokens de salida. El Modo de búsqueda ilimitado puede activarse por chat; quita solo los topes propios de búsqueda y conserva los límites de tokens del chat. La app solicita 0 tokens máximos por defecto (sin un techo adicional impuesto por AURA) y permite establecer un máximo positivo por solicitud. En Ollama se envía num_predict=-1; en servidores OpenAI-compatible se omite max_tokens cuando no se especifica. El servidor/modelo puede aplicar sus propios valores predeterminados o límites. En Windows y Android puedes elegir páginas, resultados por página y tokens solicitados.
 
 Para ahorrar recursos, define variables de entorno antes de iniciar el núcleo: `AURA_MAX_SEARCH_PAGES`, `AURA_MAX_RESULTS_PER_PAGE`, `AURA_MAX_RESPONSE_BYTES`, `AURA_MAX_HTTP_BODY_BYTES`, `AURA_MAX_TOKENS` y `AURA_MAX_QUERY_CHARS`. Un valor `0` o variable ausente significa que AURA no impone ese tope. El endpoint local `/v1/config` también acepta un objeto `limits` con esos nombres para configurar límites durante la sesión.
 
-Esto no elimina restricciones reales del buscador o API, el contexto máximo y la política del modelo, cuotas, tiempo de espera, conexión, RAM/VRAM, CPU, almacenamiento ni condiciones de licencia. Si un motor rechaza una cantidad, AURA debe mostrar el error y permitir reducirla. Un dispositivo con poca memoria puede necesitar límites explícitos.
+Esto no elimina restricciones reales del buscador o API, el contexto máximo del modelo, sus políticas, cuotas del proveedor, tiempos de espera, conexión, RAM/VRAM, CPU, almacenamiento ni condiciones de licencia. “Sin tope de AURA” no significa capacidad físicamente infinita. Si un motor rechaza una cantidad, AURA debe mostrar el error y permitir reducirla. Un dispositivo con poca memoria puede necesitar límites explícitos.
 
 
 ### Cambiar límites hablando con AURA
