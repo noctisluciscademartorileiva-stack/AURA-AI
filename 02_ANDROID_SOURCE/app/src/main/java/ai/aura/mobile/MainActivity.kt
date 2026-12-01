@@ -1,6 +1,8 @@
 package ai.aura.mobile
 
 import android.app.Activity
+import com.chaquo.python.Python
+import com.chaquo.python.android.AndroidPlatform
 import android.os.Bundle
 import android.text.Editable
 import android.text.TextWatcher
@@ -50,6 +52,7 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         System.loadLibrary("aura_native")
         buildUi()
+        startPythonCore()
         status.text = "AURA lista · " + nativeRuntimeVersion()
         restoreConversation()
         restoreMemories()
@@ -464,6 +467,46 @@ class MainActivity : Activity() {
         } finally { connection.disconnect() }
     }
 
+    private fun startPythonCore() {
+        io.execute {
+            try {
+                if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
+                Python.getInstance().getModule("aura_ai.android_bridge")
+                    .callAttr("start", endpoint.text.toString(), model.text.toString())
+                runOnUiThread { status.text = "Núcleo Python AURA integrado y listo." }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "Núcleo Python: ${e.message}" }
+            }
+        }
+    }
+
+    private fun configurePythonCore() {
+        if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
+        Python.getInstance().getModule("aura_ai.android_bridge")
+            .callAttr("configure", endpoint.text.toString(), model.text.toString())
+    }
+
+    private fun searchWithPython(query: String): String {
+        configurePythonCore()
+        val conn = (URL("http://127.0.0.1:8765/v1/search").openConnection() as HttpURLConnection)
+        conn.requestMethod = "POST"; conn.connectTimeout = 10000; conn.readTimeout = 60000
+        conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
+        val payload = JSONObject().put("query", query).put("pages", 3).put("per_page", 20)
+        conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+        val code = conn.responseCode
+        val stream = if (code in 200..299) conn.inputStream else conn.errorStream
+        val data = JSONObject(stream.bufferedReader().use { it.readText() }); conn.disconnect()
+        if (code !in 200..299) throw IllegalStateException(data.optString("error", "Error de búsqueda"))
+        val results = data.optJSONArray("results") ?: JSONArray()
+        if (results.length() == 0) return "No encontré resultados para: " + query
+        val lines = mutableListOf<String>()
+        for (i in 0 until results.length()) {
+            val item = results.getJSONObject(i)
+            lines.add("${i + 1}. ${item.optString("title")}\n${item.optString("url")}\n${item.optString("snippet")}")
+        }
+        return "Resultados para: ${query}\n\n" + lines.joinToString("\n\n")
+    }
+
     private fun sendMessage() {
         val prompt = input.text.toString().trim()
         if (prompt.isEmpty() || !sendButton.isEnabled) return
@@ -473,7 +516,7 @@ class MainActivity : Activity() {
             sendButton.isEnabled = false
             status.text = "Buscando en la web…"
             io.execute {
-                val result = try { searchWeb(prompt) } catch (e: Exception) { "La búsqueda falló: ${e.message}" }
+                val result = try { searchWithPython(prompt) } catch (e: Exception) { "La búsqueda falló: ${e.message}" }
                 runOnUiThread {
                     addMessage("AURA", result)
                     status.text = "Búsqueda terminada"
@@ -502,7 +545,7 @@ class MainActivity : Activity() {
                     append("Assistant:")
                 }
                 if (nativeModelReady) nativeGenerate(localPrompt) else {
-                val conn = (URL("$base/v1/chat/completions").openConnection() as HttpURLConnection)
+                configurePythonCore()\n                val conn = (URL("http://127.0.0.1:8765/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
                 conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
                 val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
@@ -512,7 +555,7 @@ class MainActivity : Activity() {
                 for (i in 0 until history.length()) requestMessages.put(history.getJSONObject(i))
                 val payload = JSONObject().put("model", selectedModel)
                     .put("messages", requestMessages)
-                    .put("temperature", 0.7).put("max_tokens", 512)
+                    .put("temperature", 0.7).put("max_tokens", 4096)
                 conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
                 val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
                 val body = stream.bufferedReader().use { it.readText() }
