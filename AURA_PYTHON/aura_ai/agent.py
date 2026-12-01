@@ -113,6 +113,69 @@ def _tool(name, args):
         result = function(**call_args)
         json.dumps(result, ensure_ascii=False)
         return {"extension": module_name, "function": function_name, "result": result}
+    if name == "list_extensions":
+        folder = _safe_path("extensions")
+        if not folder.exists():
+            return {"extensions": []}
+        if not folder.is_dir():
+            raise ValueError("Extensions path is not a directory.")
+        return {"extensions": [{"name": p.stem, "path": str(p.relative_to(workspace_path()))}
+                               for p in sorted(folder.glob("*.py")) if p.is_file()][:500]}
+    if name == "build_app":
+        target = args.get("target", "both")
+        if target not in ("windows", "android", "both"):
+            raise ValueError("Build target must be windows, android, or both.")
+        project_value = os.getenv("AURA_PROJECT_ROOT")
+        if not project_value:
+            raise ValueError("AURA_PROJECT_ROOT is not configured. Set it to the full AURA source repository path.")
+        project = Path(project_value).expanduser().resolve()
+        if not project.is_dir() or not (project / "package.json").is_file() or not (project / "02_ANDROID_SOURCE" / "app" / "build.gradle.kts").is_file():
+            raise ValueError("AURA_PROJECT_ROOT must point to the complete AURA repository root.")
+        outcomes = []
+        if target in ("windows", "both"):
+            if os.name != "nt":
+                outcomes.append({"target": "windows", "status": "unavailable",
+                                 "error": "Windows EXE builds require a Windows host. Use the Windows desktop build workflow."})
+            else:
+                package = json.loads((project / "package.json").read_text(encoding="utf-8"))
+                if "build:win" not in package.get("scripts", {}):
+                    raise ValueError("The repository has no build:win script.")
+                node_modules = project / "node_modules"
+                if not node_modules.is_dir():
+                    install = subprocess.run(["npm", "ci"], cwd=str(project), capture_output=True, text=True, timeout=900)
+                    if install.returncode:
+                        outcomes.append({"target": "windows", "status": "failed", "stderr": install.stderr[-8000:]})
+                    else:
+                        build = subprocess.run(["npm", "run", "build:win"], cwd=str(project), capture_output=True, text=True, timeout=1800)
+                        outcomes.append({"target": "windows", "status": "success" if build.returncode == 0 else "failed",
+                                         "stdout": build.stdout[-8000:], "stderr": build.stderr[-8000:],
+                                         "output_dir": str(project / "dist-pc")})
+                else:
+                    build = subprocess.run(["npm", "run", "build:win"], cwd=str(project), capture_output=True, text=True, timeout=1800)
+                    outcomes.append({"target": "windows", "status": "success" if build.returncode == 0 else "failed",
+                                     "stdout": build.stdout[-8000:], "stderr": build.stderr[-8000:],
+                                     "output_dir": str(project / "dist-pc")})
+        if target in ("android", "both"):
+            android = project / "02_ANDROID_SOURCE"
+            wrapper = project / "gradlew.bat" if os.name == "nt" else project / "gradlew"
+            if not wrapper.is_file():
+                wrapper = android / ("gradlew.bat" if os.name == "nt" else "gradlew")
+            if wrapper.is_file():
+                command = [str(wrapper), "assembleDebug"]
+                if os.name != "nt":
+                    command.insert(0, "bash")
+            else:
+                command = ["gradle", "assembleDebug"]
+            try:
+                build = subprocess.run(command, cwd=str(android), capture_output=True, text=True, timeout=2400)
+                apk = android / "app" / "build" / "outputs" / "apk" / "debug" / "app-debug.apk"
+                outcomes.append({"target": "android", "status": "success" if build.returncode == 0 and apk.is_file() else "failed",
+                                 "stdout": build.stdout[-8000:], "stderr": build.stderr[-8000:],
+                                 "artifact": str(apk) if apk.is_file() else None})
+            except FileNotFoundError as exc:
+                outcomes.append({"target": "android", "status": "unavailable", "error": str(exc) + ". Install Android SDK, JDK 17 and Gradle/Gradle wrapper."})
+        return {"project": str(project), "builds": outcomes,
+                "note": "A successful build requires the corresponding host toolchain. Existing installed apps are not replaced automatically."}
     if name == "remember":
         return remember(workspace_path(), args.get("text", ""), args.get("category", "note"))
     if name == "recall_memory":
@@ -157,7 +220,7 @@ def _tool(name, args):
             timeout=120, env={"PATH": os.getenv("PATH", ""), "PYTHONIOENCODING": "utf-8"},
         )
         return {"exit_code": result.returncode, "stdout": result.stdout[-12000:], "stderr": result.stderr[-12000:]}
-    raise ValueError("Unknown tool. Available: list_files, read_file, write_file, run_python, install_package, remember, recall_memory, run_python_tests.")
+    raise ValueError("Unknown tool. Available: list_files, read_file, write_file, create_extension, run_extension, list_extensions, build_app, run_python, install_package, remember, recall_memory, run_python_tests.")
 
 
 def _assistant_text(result):
@@ -192,11 +255,11 @@ def run_agent(goal, max_steps=DEFAULT_STEPS, self_develop=False):
     system = (
         "You are AURA, an autonomous software and research agent. Work toward the user's goal "
         "iteratively. You may use ONLY these JSON tools: list_files{path}, read_file{path}, "
-        "write_file{path,content}, create_extension{name,code}, run_extension{name,function,args}, run_python{code,timeout}, install_package{package}, remember{text,category}, recall_memory{query,limit}, run_python_tests{}. Return exactly one JSON object: "
+        "write_file{path,content}, create_extension{name,code}, run_extension{name,function,args}, list_extensions{}, build_app{target}, run_python{code,timeout}, install_package{package}, remember{text,category}, recall_memory{query,limit}, run_python_tests{}. Return exactly one JSON object: "
         '{"action":"tool","tool":"...","args":{...},"thought":"brief reason"} to call a tool, '
         'or {"action":"finish","response":"..."} when done. Use workspace-relative paths. '
         "Inspect before editing, make incremental changes, and run tests after code changes. You may execute Python scripts in the workspace and install Python packages with pip when needed. "
-        "Use create_extension for reusable Python capabilities in the extensions directory; write tests and verify each capability before reporting completion. "
+        "Use create_extension for reusable Python capabilities in the extensions directory; list_extensions to inspect saved modules; write tests and verify each capability before reporting completion. Use build_app only when the user explicitly requests a rebuild and AURA_PROJECT_ROOT points to a complete local source checkout. "
         "Never claim an action succeeded unless its tool result confirms it. No arbitrary shell command tool or paths outside the workspace are available. "
         "Python scripts run with the operating-system permissions of this app, so do not access secrets or perform destructive actions."
     )
