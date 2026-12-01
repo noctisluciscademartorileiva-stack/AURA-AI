@@ -78,6 +78,13 @@ class AgentTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 _tool("read_file", {"path": "../outside.txt"})
 
+    def test_agent_can_create_and_run_python_extension(self):
+        from aura_ai.agent import _tool
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"AURA_AGENT_WORKSPACE": directory}):
+            _tool("create_extension", {"name": "math_helper", "code": "def double(value):\\n    return value * 2\\n"})
+            result = _tool("run_extension", {"name": "math_helper", "function": "double", "args": {"value": 21}})
+            self.assertEqual(result["result"], 42)
+
     def test_agent_can_create_python_extension_with_backup(self):
         from aura_ai.agent import _tool
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"AURA_AGENT_WORKSPACE": directory}):
