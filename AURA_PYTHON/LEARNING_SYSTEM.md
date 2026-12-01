@@ -22,7 +22,7 @@ This subsystem is a modular learning and research framework, not a pretrained fo
 Core runtime uses the Python standard library. Optional runtimes are intentionally not installed automatically because they are large and device-specific.
 
     cd AURA_PYTHON
-    python -m pip install -e ".[training,image,audio,video,rl]"
+    python -m pip install -e ".[training,image,audio,video,documents,rl]"
 
 Install only the extras appropriate for the hardware. PyTorch CUDA builds, Android ARM64 builds and GPU-specific packages may require platform-specific installation commands. Models and weights are downloaded separately, only after the user selects a model and checks its license.
 
@@ -30,7 +30,7 @@ Install only the extras appropriate for the hardware. PyTorch CUDA builds, Andro
 
 - GET /v1/learning/status — installed optional runtimes, model registry, dataset inventory and supported specialties.
 - POST /v1/learning/ingest — JSON: text, source and domain.
-- POST /v1/learning/search — JSON: query and limit.
+- POST /v1/learning/search — JSON: query and limit.\n- POST /v1/learning/semantic-search — JSON: query, local embedding model path and limit.
 - POST /v1/learning/research-url — JSON: HTTPS url and domain; validates public DNS addresses, rejects redirects, and limits response size.
 - POST /v1/learning/datasets — JSON: dataset name and records containing text, messages, or prompt/completion.
 - POST /v1/learning/evaluate — JSON: name and normalized numeric metrics.
@@ -44,7 +44,7 @@ The agent also exposes corresponding learning, graph, model registration, traini
 
 - train_mlp_classifier trains a small PyTorch classifier from scratch on supplied numeric features and class-index labels, saving a checkpoint.
 - fit_sklearn accepts a supplied estimator for supervised fitting (with labels) or unsupervised fitting (without labels).
-- train_transformer_lora fine-tunes an already-loaded causal language model with PEFT LoRA and a caller-supplied tokenized dataset.
+- train_transformer_lora_from_files loads a local model and JSONL dataset and fine-tunes it with PEFT LoRA.
 - train_reinforcement_agent trains supported Stable-Baselines3 policies in a Gymnasium environment.
 - optimize_parameters evaluates a finite candidate list rather than running an uncontrolled search.
 
