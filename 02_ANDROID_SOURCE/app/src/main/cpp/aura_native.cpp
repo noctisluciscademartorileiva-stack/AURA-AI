@@ -38,7 +38,7 @@ Java_ai_aura_mobile_MainActivity_nativeLoadModel(JNIEnv* env, jobject, jstring p
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_ai_aura_mobile_MainActivity_nativeGenerate(JNIEnv* env, jobject, jstring prompt_value) {
+Java_ai_aura_mobile_MainActivity_nativeGenerate(JNIEnv* env, jobject, jstring prompt_value, jint requested_max_tokens) {
     const char * prompt_chars = env->GetStringUTFChars(prompt_value, nullptr);
     const std::string prompt(prompt_chars ? prompt_chars : "");
     env->ReleaseStringUTFChars(prompt_value, prompt_chars);
@@ -46,13 +46,18 @@ Java_ai_aura_mobile_MainActivity_nativeGenerate(JNIEnv* env, jobject, jstring pr
     if (!g_model) return env->NewStringUTF("No hay un modelo GGUF cargado.");
     const llama_vocab * vocab = llama_model_get_vocab(g_model);
     const int32_t needed = -llama_tokenize(vocab, prompt.c_str(), (int32_t) prompt.size(), nullptr, 0, true, true);
-    if (needed <= 0 || needed > 1024) return env->NewStringUTF("El mensaje es demasiado largo para el motor local (máximo aproximado: 1024 tokens).");
+    const uint32_t trained_context = llama_model_n_ctx_train(g_model);
+    if (needed <= 0 || trained_context == 0 || (uint32_t) needed >= trained_context)
+        return env->NewStringUTF("El prompt supera la ventana de contexto disponible para este modelo.");
+    const int32_t requested = std::max(1, (int) requested_max_tokens);
+    const int32_t output_budget = std::min(requested, (int32_t) (trained_context - (uint32_t) needed));
+    if (output_budget <= 0) return env->NewStringUTF("No queda espacio de contexto para generar una respuesta.");
     std::vector<llama_token> tokens((size_t) needed);
     if (llama_tokenize(vocab, prompt.c_str(), (int32_t) prompt.size(), tokens.data(), needed, true, true) < 0)
         return env->NewStringUTF("No se pudo tokenizar el mensaje.");
     llama_context_params cp = llama_context_default_params();
-    cp.n_ctx = (uint32_t) std::min(1536, needed + 256);
-    cp.n_batch = (uint32_t) needed;
+    cp.n_ctx = std::min(trained_context, (uint32_t) needed + (uint32_t) output_budget);
+    cp.n_batch = (uint32_t) std::min(needed, 512);
     cp.n_ubatch = (uint32_t) std::min(needed, 256);
     cp.n_threads = std::max(2, (int) std::thread::hardware_concurrency() / 2);
     cp.n_threads_batch = cp.n_threads;
@@ -77,7 +82,7 @@ Java_ai_aura_mobile_MainActivity_nativeGenerate(JNIEnv* env, jobject, jstring pr
     }
     std::string output;
     if (ok) {
-        for (int pos = needed; pos < needed + 256; ++pos) {
+        for (int pos = needed; pos < needed + output_budget; ++pos) {
             const llama_token token = llama_sampler_sample(sampler, ctx, -1);
             llama_sampler_accept(sampler, token);
             if (llama_vocab_is_eog(vocab, token)) break;
