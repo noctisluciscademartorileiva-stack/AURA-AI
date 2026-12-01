@@ -31,7 +31,7 @@ Install only the extras appropriate for the hardware. PyTorch CUDA builds, Andro
 - GET /v1/learning/status — installed optional runtimes, model registry, dataset inventory and supported specialties.
 - POST /v1/learning/ingest — JSON: text, source and domain.
 - POST /v1/learning/search — JSON: query and limit.\n- POST /v1/learning/semantic-search — JSON: query, local embedding model path and limit.
-- POST /v1/learning/research-url — JSON: HTTPS url and domain; validates public DNS addresses, rejects redirects, and limits response size.
+- POST /v1/learning/research — JSON: query, pages, per_page and domain; uses AURA search provider and stores sourced result snippets.\n- POST /v1/learning/research-url — JSON: HTTPS url and domain; validates public DNS addresses, rejects redirects, and limits response size.
 - POST /v1/learning/datasets — JSON: dataset name and records containing text, messages, or prompt/completion.
 - POST /v1/learning/evaluate — JSON: name and normalized numeric metrics.
 - POST /v1/learning/graph/nodes — JSON: node_id, label and kind.
