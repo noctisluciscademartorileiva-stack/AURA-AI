@@ -558,10 +558,12 @@ class MainActivity : Activity() {
     }
 
     private fun runAgentCommand(goal: String): String {
-        val conn = (URL("http://127.0.0.1:8765/v1/agent/run").openConnection() as HttpURLConnection)
-        conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 300000
+        val selfDevelop = goal.contains("desarróllate", ignoreCase = true) || goal.contains("desarrollate", ignoreCase = true) || goal.contains("desarróllate por ti misma", ignoreCase = true)
+        val target = if (selfDevelop) "/v1/agent/self-develop" else "/v1/agent/run"
+        val conn = (URL("http://127.0.0.1:8765" + target).openConnection() as HttpURLConnection)
+        conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 600000
         conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
-        val payload = JSONObject().put("goal", goal).put("max_steps", 6)
+        val payload = JSONObject().put("goal", goal).put("max_steps", if (selfDevelop) 20 else 12)
         conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
@@ -629,11 +631,43 @@ class MainActivity : Activity() {
                 val payload = JSONObject().put("model", selectedModel)
                     .put("messages", requestMessages)
                     .put("temperature", 0.7).put("max_tokens", maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 8192)
+                    .put("stream", true)
+                conn.setRequestProperty("Accept", "text/event-stream")
                 conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
-                val stream = if (conn.responseCode in 200..299) conn.inputStream else conn.errorStream
-                val body = stream.bufferedReader().use { it.readText() }
-                if (conn.responseCode !in 200..299) throw IllegalStateException("HTTP ${conn.responseCode}: $body")
-                JSONObject(body).getJSONArray("choices").getJSONObject(0).getJSONObject("message").optString("content", "Sin respuesta")
+                val responseCode = conn.responseCode
+                val stream = if (responseCode in 200..299) conn.inputStream else conn.errorStream
+                if (responseCode !in 200..299) {
+                    val errorBody = stream.bufferedReader().use { it.readText() }
+                    throw IllegalStateException("HTTP $responseCode: $errorBody")
+                }
+                val streamingView = TextView(this).apply {
+                    text = "AURA: "
+                    textSize = 15f
+                    setTextColor(0xFFF2F3FA.toInt())
+                    setPadding(8, 8, 8, 8)
+                }
+                runOnUiThread { messages.addView(streamingView) }
+                val answerBuilder = StringBuilder()
+                stream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        if (line.startsWith("data:")) {
+                            val dataLine = line.substringAfter("data:").trim()
+                            if (dataLine.isNotEmpty() && dataLine != "[DONE]") {
+                                val event = JSONObject(dataLine)
+                                val fragment = event.optJSONArray("choices")?.optJSONObject(0)
+                                    ?.optJSONObject("delta")?.optString("content").orEmpty()
+                                if (fragment.isNotEmpty()) {
+                                    answerBuilder.append(fragment)
+                                    val partial = answerBuilder.toString()
+                                    runOnUiThread { streamingView.text = "AURA: " + partial }
+                                }
+                            }
+                        }
+                    }
+                }
+                val finalAnswer = answerBuilder.toString().ifBlank { "Sin respuesta" }
+                runOnUiThread { messages.removeView(streamingView) }
+                finalAnswer
                 }
                 }
             } catch (e: Exception) { "No pude conectar con el motor: ${e.message}" }
