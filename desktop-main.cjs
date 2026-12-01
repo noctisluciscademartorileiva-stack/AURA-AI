@@ -74,14 +74,14 @@ function auditProject(req,res){(async()=>{try{
  if(!x||!Array.isArray(x.files)||x.files.length<1||x.files.length>25)return json(res,400,{error:'Proyecto inválido: se permiten de 1 a 25 archivos.'});
  const issues=[],seen=new Set();let total=0;
  const patterns=[
-  ['Posible clave API',/\\b(?:api[_-]?key|secret[_-]?key)\\s*[:=]\\s*['"][^'"]{8,}/i],
-  ['Posible token',/\\b(?:access[_-]?token|refresh[_-]?token)\\s*[:=]\\s*['"][^'"]{8,}/i],
+  ['Posible clave API',/\b(?:api[_-]?key|secret[_-]?key)\s*[:=]\s*['"][^'"]{8,}/i],
+  ['Posible token',/\b(?:access[_-]?token|refresh[_-]?token)\s*[:=]\s*['"][^'"]{8,}/i],
   ['Clave privada',/-----BEGIN (?:RSA |EC |OPENSSH )?PRIVATE KEY-----/]
  ];
  for(let i=0;i<x.files.length;i++){const f=x.files[i];if(!f||typeof f.path!=='string'||typeof f.content!=='string'){issues.push('Archivo '+i+': formato inválido');continue}
-  const rel=f.path.replace(/\\/g,'/'),parts=rel.split('/'),key=rel.toLowerCase();
-  if(!rel||rel.startsWith('/')||/^[A-Za-z]:/.test(rel)||parts.some(s=>!s||s==='.'||s==='..'||/[<>:"|?*]/.test(s)||/[\\u0000-\\u001f]/.test(s)||/[. ]$/.test(s)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\\..*)?$/i.test(s)))issues.push(rel+': ruta no permitida');
-  if(/\\.(exe|dll|msi|bat|cmd|ps1|com|scr|lnk)$/i.test(rel))issues.push(rel+': tipo ejecutable o instalador bloqueado');
+  const rel=f.path.replace(/\/g,'/'),parts=rel.split('/'),key=rel.toLowerCase();
+  if(!rel||rel.startsWith('/')||/^[A-Za-z]:/.test(rel)||parts.some(s=>!s||s==='.'||s==='..'||/[<>:"|?*]/.test(s)||/[\u0000-\u001f]/.test(s)||/[. ]$/.test(s)||/^(con|prn|aux|nul|com[1-9]|lpt[1-9])(?:\..*)?$/i.test(s)))issues.push(rel+': ruta no permitida');
+  if(/\.(exe|dll|msi|bat|cmd|ps1|com|scr|lnk)$/i.test(rel))issues.push(rel+': tipo ejecutable o instalador bloqueado');
   if(seen.has(key))issues.push(rel+': ruta duplicada');seen.add(key);
   const bytes=Buffer.byteLength(f.content,'utf8');total+=bytes;if(bytes>500000)issues.push(rel+': supera 500 KB');
   for(const [label,re] of patterns)if(re.test(f.content))issues.push(rel+': '+label+' detectada');
