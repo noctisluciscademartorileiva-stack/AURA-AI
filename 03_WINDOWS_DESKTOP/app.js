@@ -3,7 +3,7 @@
 const $=id=>document.getElementById(id);
 const pages=['home','chat','search','creator','memory','models'];
 const titles={home:['AURA AI para Windows','Centro de control'],chat:['Companion','Habla con tu IA'],search:['Buscar','Investigación web'],creator:['Crear apps','Asistente de desarrollo'],memory:['Memoria','Recuerdos locales'],models:['Motores de IA','Conexión automática']};
-let history=[],memories=loadMemories(),activeEngine=null,lastLocalChange=0,lastRemoteChange=0,syncBusy=false;
+let history=[],memories=loadMemories(),activeEngine=null,lastLocalChange=memories.length?Date.now():0,lastRemoteChange=0,syncBusy=false;
 function loadMemories(){try{const a=JSON.parse(localStorage.getItem('aura.memories')||'[]');return Array.isArray(a)?a.filter(x=>x&&typeof x.text==='string').slice(0,100):[]}catch{return[]}}
 function showPage(p){pages.forEach(x=>$(x).classList.toggle('hidden',x!==p));document.querySelectorAll('.nav').forEach(b=>b.classList.toggle('active',b.dataset.page===p));$('pageTitle').textContent=titles[p][0];$('pageSub').textContent=titles[p][1];if(p==='memory')renderMemories()}
 document.querySelectorAll('[data-page]').forEach(b=>b.onclick=()=>showPage(b.dataset.page));document.querySelectorAll('[data-go]').forEach(b=>b.onclick=()=>showPage(b.dataset.go));

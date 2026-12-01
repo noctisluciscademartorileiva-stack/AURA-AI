@@ -358,6 +358,7 @@ class MainActivity : Activity() {
                     request("PUT", JSONObject().put("schema", "aura-conversation-v1").put("productId", "aura-ai").put("updatedAt", localUpdatedAt).put("messages", history).put("memories", memories))
                     runOnUiThread { status.text = "Conversación enviada a tu PC · sincronizada" }
                 } else if (remoteTime > localUpdatedAt) {
+                    if (memoryChanged) request("PUT", JSONObject().put("schema", "aura-conversation-v1").put("productId", "aura-ai").put("updatedAt", remoteTime).put("messages", remote.optJSONArray("messages") ?: JSONArray()).put("memories", memories))
                     val incoming = remote.optJSONArray("messages") ?: JSONArray()
                     runOnUiThread {
                         while (history.length() > 0) history.remove(0)
