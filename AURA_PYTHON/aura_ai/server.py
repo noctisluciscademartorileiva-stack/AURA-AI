@@ -52,7 +52,7 @@ class Handler(BaseHTTPRequestHandler):
         if self.path == "/v1/agent/status":
             return self._json(200, {"agent": "AURA Python Agent", "available": True,
                                     "workspace": str(workspace_path()),
-                                    "tools": ["list_files", "read_file", "write_file", "create_extension", "run_extension", "list_extensions", "build_app", "run_python", "install_package", "remember", "recall_memory", "run_python_tests", "learning_status", "learn_text", "search_knowledge", "semantic_search", "add_dataset", "evaluate_model", "training_capabilities", "register_model", "propose_evolution", "register_multimodal_asset", "add_knowledge_node", "add_knowledge_relation", "search_knowledge_graph", "research_url", "ingest_learning_file", "image_caption", "transcribe_audio", "text_to_speech", "text_to_audio", "extract_video_frames", "save_generated_video", "train_mlp_classifier", "train_reinforcement_agent", "train_transformer_lora", "fit_sklearn_builtin", "generate_image", "generate_video", "analyze_video"], "self_development": True, "streaming": True})
+                                    "tools": ["list_files", "read_file", "write_file", "create_extension", "run_extension", "list_extensions", "build_app", "run_python", "install_package", "remember", "recall_memory", "run_python_tests", "learning_status", "learn_text", "search_knowledge", "semantic_search", "add_dataset", "evaluate_model", "training_capabilities", "register_model", "propose_evolution", "register_multimodal_asset", "add_knowledge_node", "add_knowledge_relation", "search_knowledge_graph", "research_url", "research_query", "ingest_learning_file", "image_caption", "transcribe_audio", "text_to_speech", "text_to_audio", "extract_video_frames", "save_generated_video", "train_mlp_classifier", "train_reinforcement_agent", "train_transformer_lora", "fit_sklearn_builtin", "generate_image", "generate_video", "analyze_video"], "self_development": True, "streaming": True})
         return self._json(404, {"error": "Not found"})
     def do_POST(self):
         try:
@@ -63,6 +63,8 @@ class Handler(BaseHTTPRequestHandler):
                 return self._json(200, GRAPH.add_edge(data.get("source_id"), data.get("relation"), data.get("target_id"), data.get("source_ref", "api")))
             if self.path == "/v1/learning/graph/search":
                 return self._json(200, GRAPH.neighborhood(data.get("node_id"), data.get("depth", 1), data.get("limit", 100)))
+            if self.path == "/v1/learning/research":
+                return self._json(200, AURA_LEARN.research_query(data.get("query", ""), data.get("pages", 1), data.get("per_page", 10), data.get("domain", "general")))
             if self.path == "/v1/learning/research-url":
                 return self._json(200, AURA_LEARN.research_url(data.get("url", ""), data.get("domain", "general")))
             if self.path == "/v1/learning/ingest":
