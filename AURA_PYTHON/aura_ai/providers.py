@@ -16,20 +16,25 @@ def _post_json(url, payload, timeout=180, headers=None):
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         raise ProviderError(f"Model provider request failed: {exc}") from exc
 
+def _payload(messages, model, temperature, max_tokens, stream):
+    payload = {"messages": messages, "temperature": temperature, "stream": stream}
+    if max_tokens is not None:
+        payload["max_tokens"] = int(max_tokens)
+    return payload
+
 def stream_chat(messages, model="auto", temperature=0.7, max_tokens=None):
-    """Yield generated text fragments from Ollama or OpenAI-compatible streaming APIs."""
-    import urllib.request
-    import urllib.error
+    """Stream output; None delegates output length to the configured backend."""
     ollama_url = os.getenv("AURA_OLLAMA_URL", "").rstrip("/")
     ollama_model = os.getenv("AURA_OLLAMA_MODEL", "")
     openai_url = os.getenv("AURA_OPENAI_BASE_URL", "").rstrip("/")
     openai_model = os.getenv("AURA_OPENAI_MODEL", "")
     if ollama_url and ollama_model:
-        payload = {"model": ollama_model, "messages": messages, "stream": True, "options": {"temperature": temperature, "num_predict": -1 if max_tokens is None else int(max_tokens)}}
+        payload = {"model": ollama_model, "messages": messages, "stream": True,
+                   "options": {"temperature": temperature, "num_predict": -1 if max_tokens is None else int(max_tokens)}}
         url = ollama_url + "/api/chat"
         headers = {"Content-Type": "application/json"}
     elif openai_url and openai_model:
-        payload = {"model": openai_model if model == "auto" else model, "messages": messages, "temperature": temperature, "stream": True}\n        if max_tokens is not None:\n            payload["max_tokens"] = int(max_tokens)
+        payload = _payload(messages, openai_model if model == "auto" else model, temperature, max_tokens, True)
         url = openai_url + "/chat/completions"
         headers = {"Content-Type": "application/json"}
         if os.getenv("AURA_OPENAI_API_KEY"):
@@ -59,14 +64,12 @@ def stream_chat(messages, model="auto", temperature=0.7, max_tokens=None):
     except (urllib.error.URLError, TimeoutError, ValueError) as exc:
         raise ProviderError(f"Streaming model request failed: {exc}") from exc
 
-
 def chat(messages, model="auto", temperature=0.7, max_tokens=None):
     ollama_url = os.getenv("AURA_OLLAMA_URL", "").rstrip("/")
     ollama_model = os.getenv("AURA_OLLAMA_MODEL", "")
     openai_url = os.getenv("AURA_OPENAI_BASE_URL", "").rstrip("/")
     openai_model = os.getenv("AURA_OPENAI_MODEL", "")
     if ollama_url and ollama_model:
-        prompt = "\n".join(f"{m.get('role','user')}: {m.get('content','')}" for m in messages)
         result = _post_json(ollama_url + "/api/chat", {
             "model": ollama_model, "messages": messages, "stream": False,
             "options": {"temperature": temperature, "num_predict": -1 if max_tokens is None else int(max_tokens)}
@@ -75,9 +78,9 @@ def chat(messages, model="auto", temperature=0.7, max_tokens=None):
         return {"id": "aura-local", "object": "chat.completion", "model": ollama_model,
                 "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]}
     if openai_url and openai_model:
-        result = _post_json(openai_url + "/chat/completions", {
-            "model": openai_model if model == "auto" else model,
-            "messages": messages, "temperature": temperature, "max_tokens": max_tokens
-        }, headers={"Authorization": "Bearer " + os.getenv("AURA_OPENAI_API_KEY", "")} if os.getenv("AURA_OPENAI_API_KEY") else None)
+        payload = _payload(messages, openai_model if model == "auto" else model, temperature, max_tokens, False)
+        result = _post_json(openai_url + "/chat/completions", payload,
+                            headers={"Authorization": "Bearer " + os.getenv("AURA_OPENAI_API_KEY", "")}
+                            if os.getenv("AURA_OPENAI_API_KEY") else None)
         return result
     raise ProviderError("No model configured. Set AURA_OLLAMA_URL and AURA_OLLAMA_MODEL, or AURA_OPENAI_BASE_URL and AURA_OPENAI_MODEL.")
