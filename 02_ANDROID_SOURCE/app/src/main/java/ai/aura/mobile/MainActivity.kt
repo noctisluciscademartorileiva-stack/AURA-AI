@@ -557,13 +557,24 @@ class MainActivity : Activity() {
         return "Resultados para: ${query}\n\n" + lines.joinToString("\n\n")
     }
 
-    private fun runAgentCommand(goal: String): String {
+    private fun sharedAgentMemory(): JSONArray {
+        val shared = JSONArray()
+        for (i in 0 until memories.length()) {
+            val item = memories.optJSONObject(i) ?: continue
+            if (item.optString("deletedAt").isNotBlank()) continue
+            val value = item.optString("text").trim()
+            if (value.isNotBlank() && shared.length() < 20) shared.put(value.take(4000))
+        }
+        return shared
+    }
+
+    private fun runAgentCommand(goal: String, contextMemory: JSONArray = JSONArray()): String {
         val selfDevelop = goal.contains("desarróllate", ignoreCase = true) || goal.contains("desarrollate", ignoreCase = true) || goal.contains("desarróllate por ti misma", ignoreCase = true)
         val target = if (selfDevelop) "/v1/agent/self-develop" else "/v1/agent/run"
         val conn = (URL("http://127.0.0.1:8765" + target).openConnection() as HttpURLConnection)
         conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 600000
         conn.doOutput = true; conn.setRequestProperty("Content-Type", "application/json")
-        val payload = JSONObject().put("goal", goal).put("max_steps", if (selfDevelop) 20 else 12)
+        val payload = JSONObject().put("goal", goal).put("max_steps", if (selfDevelop) 20 else 12).put("context_memory", contextMemory)
         conn.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
         val code = conn.responseCode
         val stream = if (code in 200..299) conn.inputStream else conn.errorStream
@@ -611,7 +622,7 @@ class MainActivity : Activity() {
                     prompt.contains("desarrollate", ignoreCase = true)
                 val explicitAgentRequest = prompt.startsWith("AURA ejecuta:", ignoreCase = true) || selfDevelopRequest
                 val agentGoal = if (prompt.startsWith("AURA ejecuta:", ignoreCase = true)) prompt.substringAfter(":").trim() else prompt
-                val settingsReply = if (explicitAgentRequest) runAgentCommand(agentGoal) else applyLimitChatCommand(prompt)
+                val settingsReply = if (explicitAgentRequest) runAgentCommand(agentGoal, sharedAgentMemory()) else applyLimitChatCommand(prompt)
                 if (settingsReply != null) settingsReply else {
                 val memoryContext = (0 until memories.length()).mapNotNull { memories.optJSONObject(it)?.takeIf { item -> item.optString("deletedAt").isBlank() }?.optString("text")?.takeIf { value -> value.isNotBlank() } }.take(12).joinToString("\n") { "- " + it }
                 val modeInstruction = if (activeMode == "creator") "Actúa como el modo Creador de Aplicaciones de AURA. Diseña soluciones completas, propone arquitectura, estructura de carpetas y archivos, escribe código ejecutable y da instrucciones de compilación. No afirmes haber creado archivos que no hayas generado." else "Actúa como AURA Companion: conversa de forma útil, cálida y honesta."
