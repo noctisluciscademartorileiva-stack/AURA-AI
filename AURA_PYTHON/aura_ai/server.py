@@ -66,14 +66,26 @@ class Handler(BaseHTTPRequestHandler):
                         os.environ["AURA_OPENAI_API_KEY"] = key
                 else:
                     return self._json(400, {"error": "Unsupported provider mode."})
-                return self._json(200, {"configured": True, "mode": mode, "model": model})
+                limits = data.get("limits", {})
+                if isinstance(limits, dict):
+                    allowed = ("AURA_MAX_SEARCH_PAGES", "AURA_MAX_RESULTS_PER_PAGE", "AURA_MAX_RESPONSE_BYTES",
+                               "AURA_MAX_HTTP_BODY_BYTES", "AURA_MAX_TOKENS", "AURA_MAX_QUERY_CHARS")
+                    for key in allowed:
+                        if key in limits:
+                            value = max(0, int(limits[key]))
+                            if value:
+                                os.environ[key] = str(value)
+                            else:
+                                os.environ.pop(key, None)
+                return self._json(200, {"configured": True, "mode": mode, "model": model,
+                                        "limits": {key: _limit(key) for key in ("AURA_MAX_SEARCH_PAGES", "AURA_MAX_RESULTS_PER_PAGE", "AURA_MAX_RESPONSE_BYTES", "AURA_MAX_HTTP_BODY_BYTES", "AURA_MAX_TOKENS", "AURA_MAX_QUERY_CHARS")}})
             if self.path == "/v1/search":
                 return self._json(200, search(data.get("query", ""), data.get("pages", 1), data.get("per_page", 20)))
             if self.path == "/v1/chat/completions":
                 messages = data.get("messages")
                 if not isinstance(messages, list) or not messages:
                     return self._json(400, {"error": "messages must be a non-empty array"})
-                max_tokens = max(1, int(data.get("max_tokens", 1024)))
+                max_tokens = max(1, int(data.get("max_tokens", 8192)))
                 cap = _limit("AURA_MAX_TOKENS")
                 if cap:
                     max_tokens = min(max_tokens, cap)
