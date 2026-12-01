@@ -130,7 +130,7 @@ class MainActivity : Activity() {
         root.addView(label("Resultados solicitados por página", 12f))
         searchPerPageField = numberSetting("Resultados por página", "search_per_page", 20); root.addView(searchPerPageField, matchWrap())
         root.addView(label("Tokens máximos de salida solicitados (el modelo decide su máximo real)", 12f))
-        maxOutputTokensField = numberSetting("Tokens de salida", "max_output_tokens", 8192); root.addView(maxOutputTokensField, matchWrap())
+        maxOutputTokensField = numberSetting("Tokens de salida (0 = sin tope AURA)", "max_output_tokens", 0); root.addView(maxOutputTokensField, matchWrap())
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("Conectar") { autoConnect() }, weightWrap())
         actions.addView(button("Elegir GGUF") { pickGguf() }, weightWrap())
@@ -647,7 +647,7 @@ class MainActivity : Activity() {
             .put(JSONObject().put("role", "user").put("content", "Investiga: " + query + "\n\nFuentes encontradas:\n" + sourceText))
         val chatPayload = JSONObject().put("model", model.text.toString().trim().ifBlank { "auto" })
             .put("messages", messages).put("temperature", 0.2)
-            .put("max_tokens", maxOutputTokensField.text.toString().toIntOrNull()?.coerceIn(256, 8192) ?: 2048)
+            .put("max_tokens", maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: 0)
         return try {
             chat.outputStream.use { it.write(chatPayload.toString().toByteArray(Charsets.UTF_8)) }
             val chatCode = chat.responseCode
@@ -739,7 +739,7 @@ class MainActivity : Activity() {
                     }
                     append("Assistant:")
                 }
-                if (nativeModelReady) nativeGenerate(localPrompt, maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(1) ?: 8192) else {
+                if (nativeModelReady) nativeGenerate(localPrompt, maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: 0) else {
                 configurePythonCore()
                 val conn = (URL("http://127.0.0.1:8765/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
