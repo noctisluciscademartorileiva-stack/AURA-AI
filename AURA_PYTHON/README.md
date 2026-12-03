@@ -194,3 +194,26 @@ prove that a model fits available RAM/VRAM. Actual inference still requires a
 compatible llama.cpp runtime, a supported build for the target platform, and
 hardware with enough memory. Model weights and their licenses must be checked
 at the exact upstream revision.
+
+
+### Local GGUF inference (optional runtime)
+
+Install the optional CPU/runtime package from the `AURA_PYTHON` directory with
+`python -m pip install -e ".[gguf]"`. On some systems, building
+`llama-cpp-python` requires a compiler and platform-specific CMake settings;
+GPU acceleration is not assumed.
+
+Place a validated `.gguf` file under `~/.aura-ai/models` or configure
+`AURA_MODEL_DIRS` with one or more model directories. Query
+`GET /v1/models/local`, then send the returned model `path` as the
+`model` value in `POST /v1/chat/completions`. AURA routes that explicit
+GGUF selection to the local llama.cpp runtime for both normal and streaming
+chat. Other requests using `model: "auto"` continue to use the configured
+Ollama or OpenAI-compatible provider.
+
+The GGUF file must be a complete compatible model with a supported chat
+template. Header validation is not a guarantee that the model loads: memory,
+context size, architecture support, tokenizer/template and the installed
+llama.cpp build determine whether inference succeeds. AURA caches only the
+most recently loaded GGUF model in process memory. Set
+`AURA_GGUF_CONTEXT` and `AURA_GGUF_THREADS` to tune the local runtime.
