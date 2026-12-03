@@ -29,6 +29,29 @@ class ProviderPersistenceTests(unittest.TestCase):
             self.assertNotIn("AURA_OLLAMA_URL", os.environ)
 
 
+class AndroidBridgeTests(unittest.TestCase):
+    def test_android_bridge_persists_endpoint_without_api_key(self):
+        from aura_ai.android_bridge import configure
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            set_config_dir(directory)
+            result = configure("http://127.0.0.1:8080", "mobile-model", "temporary-secret")
+            self.assertEqual(result["mode"], "openai")
+            self.assertFalse(result["api_key_persisted"])
+            self.assertEqual(os.environ["AURA_OPENAI_BASE_URL"], "http://127.0.0.1:8080/v1")
+            with open(os.path.join(directory, "provider.json"), encoding="utf-8") as handle:
+                stored = json.load(handle)
+            self.assertNotIn("temporary-secret", json.dumps(stored))
+            self.assertNotIn("api_key", stored)
+
+    def test_android_bridge_supports_explicit_ollama_mode(self):
+        from aura_ai.android_bridge import configure
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            set_config_dir(directory)
+            result = configure("http://10.0.2.2:11434", "qwen-local", mode="ollama")
+            self.assertEqual(result["mode"], "ollama")
+            self.assertEqual(os.environ["AURA_OLLAMA_MODEL"], "qwen-local")
+
+
 class CoreTests(unittest.TestCase):
     def test_catalog_is_transparent_and_nonempty(self):
         models = list_models()
