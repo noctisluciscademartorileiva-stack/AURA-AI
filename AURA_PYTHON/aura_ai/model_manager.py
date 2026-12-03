@@ -2,12 +2,24 @@
 import importlib.util
 import os
 import struct
+import threading
 from pathlib import Path
 
 GGUF_MAGIC = b"GGUF"
 SUPPORTED_VERSIONS = (2, 3)
 HEADER_SIZE = 24
 MAX_MODELS = 5000
+
+# llama.cpp model/context objects are expensive and not safe to mutate concurrently.
+_MODEL_LOCK = threading.RLock()
+
+
+def _positive_env_int(name, default, minimum=1):
+    try:
+        value = int(os.getenv(name, str(default)))
+    except (TypeError, ValueError):
+        return default
+    return max(minimum, value)
 
 
 def _model_roots():
@@ -52,6 +64,8 @@ def inspect_gguf(path):
 def list_local_gguf():
     models, errors = [], []
     for root in _model_roots():
+        if len(models) >= MAX_MODELS:
+            break
         if not root.is_dir():
             continue
         try:
@@ -64,16 +78,20 @@ def list_local_gguf():
                     models.append({"id": str(resolved), "name": path.stem,
                                    "path": str(resolved), **details})
                 except (OSError, ValueError) as exc:
-                    errors.append({"path": str(path), "error": str(exc)})
+                    if len(errors) < 100:
+                        errors.append({"path": str(path), "error": str(exc)})
         except OSError:
             continue
     runtime = importlib.util.find_spec("llama_cpp") is not None
-    return {"data": models, "count": len(models), "invalid_files": errors[:100],
+    return {"data": models, "count": len(models), "invalid_files": errors,
             "runtime_available": runtime, "inference_available": runtime}
 
 
 def _resolve_registered_model(model_path):
-    requested = Path(model_path).expanduser().resolve()
+    try:
+        requested = Path(model_path).expanduser().resolve(strict=True)
+    except (OSError, RuntimeError) as exc:
+        raise ValueError("GGUF model path does not exist or cannot be resolved.") from exc
     for item in list_local_gguf()["data"]:
         if Path(item["path"]) == requested:
             return requested
@@ -86,37 +104,44 @@ def _load_llama(model_path):
         from llama_cpp import Llama
     except ImportError as exc:
         raise RuntimeError("GGUF inference requires the optional llama-cpp-python package.") from exc
-    # A small bounded cache avoids repeatedly loading multi-GB model files.
-    cache = getattr(_load_llama, "_cache", {})
     key = str(path)
-    if key not in cache:
-        cache.clear()
-        cache[key] = Llama(
-            model_path=key,
-            n_ctx=max(512, int(os.getenv("AURA_GGUF_CONTEXT", "4096"))),
-            n_threads=max(1, int(os.getenv("AURA_GGUF_THREADS", str(os.cpu_count() or 4)))),
-            verbose=False,
-        )
-        _load_llama._cache = cache
-    return cache[key]
+    with _MODEL_LOCK:
+        cache = getattr(_load_llama, "_cache", {})
+        if key not in cache:
+            # Keep only one model resident to avoid exhausting phone/desktop RAM.
+            old = list(cache.values())
+            cache.clear()
+            for instance in old:
+                close = getattr(instance, "close", None)
+                if callable(close):
+                    close()
+            cache[key] = Llama(
+                model_path=key,
+                n_ctx=_positive_env_int("AURA_GGUF_CONTEXT", 4096, 512),
+                n_threads=_positive_env_int("AURA_GGUF_THREADS", os.cpu_count() or 4),
+                verbose=False,
+            )
+            _load_llama._cache = cache
+        return cache[key]
 
 
 def gguf_chat(messages, model_path, temperature=0.7, max_tokens=None):
     llama = _load_llama(model_path)
-    result = llama.create_chat_completion(
-        messages=messages, temperature=float(temperature),
-        max_tokens=None if max_tokens is None else int(max_tokens), stream=False,
-    )
-    return result
+    with _MODEL_LOCK:
+        return llama.create_chat_completion(
+            messages=messages, temperature=float(temperature),
+            max_tokens=None if max_tokens is None else int(max_tokens), stream=False,
+        )
 
 
 def gguf_stream_chat(messages, model_path, temperature=0.7, max_tokens=None):
     llama = _load_llama(model_path)
-    stream = llama.create_chat_completion(
-        messages=messages, temperature=float(temperature),
-        max_tokens=None if max_tokens is None else int(max_tokens), stream=True,
-    )
-    for chunk in stream:
-        fragment = chunk.get("choices", [{}])[0].get("delta", {}).get("content", "")
-        if fragment:
-            yield fragment
+    with _MODEL_LOCK:
+        stream = llama.create_chat_completion(
+            messages=messages, temperature=float(temperature),
+            max_tokens=None if max_tokens is None else int(max_tokens), stream=True,
+        )
+        for chunk in stream:
+            fragment = chunk.get("choices", [{}])[0].get("delta", {}).get("content", "")
+            if fragment:
+                yield fragment
