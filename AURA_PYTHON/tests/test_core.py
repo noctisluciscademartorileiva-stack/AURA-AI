@@ -56,7 +56,8 @@ class AndroidBridgeTests(unittest.TestCase):
         from unittest.mock import patch
         with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True), \
              patch("aura_ai.android_bridge.ThreadingHTTPServer"), \
-             patch("aura_ai.android_bridge.threading.Thread"):
+             patch("aura_ai.android_bridge.threading.Thread"), \
+             patch("aura_ai.android_bridge._server", None):
             set_config_dir(directory)
             from aura_ai.settings import save_provider_config
             save_provider_config("ollama", "http://10.0.2.2:11434", "qwen-mobile")
