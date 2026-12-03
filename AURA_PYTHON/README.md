@@ -168,3 +168,8 @@ Estas rutas requieren modelos locales compatibles y dependencias opcionales inst
 ## Persistencia de proveedor
 
 El núcleo guarda localmente el modo, la URL y el nombre del modelo activo en `provider.json` para restaurarlos al reiniciar. Las claves API no se guardan en ese archivo: configúralas mediante `AURA_OPENAI_API_KEY` o vuelve a introducirlas tras reiniciar. Las variables de entorno del proveedor tienen prioridad sobre la configuración guardada.
+
+
+### Selección de modelo por solicitud
+
+Con Ollama y servidores OpenAI-compatible, el campo `model` de una solicitud de chat puede seleccionar un modelo distinto al predeterminado. El valor `auto` utiliza el modelo configurado. El runtime debe tener descargado y disponible el modelo solicitado.
