@@ -180,3 +180,17 @@ Con Ollama y servidores OpenAI-compatible, el campo `model` de una solicitud de 
 El puente Android usa la misma configuración persistente del núcleo. Puede seleccionar Ollama explícitamente o utilizar un endpoint OpenAI-compatible; guarda únicamente URL y nombre del modelo. Las claves API permanecen en memoria durante la sesión y deben volver a proporcionarse después de reiniciar.
 
 Al iniciar el puente con `start(config_dir=...)` sin pasar un endpoint, AURA restaura el proveedor guardado en ese directorio en lugar de reemplazarlo por una URL predeterminada. Para cambiar el proveedor durante el arranque, pasa `endpoint` explícitamente. Las claves API no se restauran desde disco y deben volver a introducirse.
+
+## Local GGUF model discovery
+
+AURA exposes `GET /v1/models/local` to scan local GGUF files. Set
+`AURA_MODEL_DIRS` to one or more model directories separated by the platform
+path separator, or place models in `~/.aura-ai/models`. The endpoint validates
+the GGUF magic bytes and basic version/header counts, then reports file paths,
+sizes, and whether `llama-cpp-python` is importable.
+
+This is discovery and header validation only: it does not load model weights or
+prove that a model fits available RAM/VRAM. Actual inference still requires a
+compatible llama.cpp runtime, a supported build for the target platform, and
+hardware with enough memory. Model weights and their licenses must be checked
+at the exact upstream revision.
