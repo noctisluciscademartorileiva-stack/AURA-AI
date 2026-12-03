@@ -40,6 +40,14 @@ class AURAEngineTests(unittest.TestCase):
         self.assertTrue(status["ready"])
         self.assertEqual(status["backend"]["type"], "ollama")
 
+    def test_status_reports_unconfigured_backend_without_claiming_readiness(self):
+        with patch.dict(os.environ, {}, clear=True):
+            status = AURAEngine().status()
+        self.assertFalse(status["ready"])
+        self.assertIsNone(status["backend"]["type"])
+        self.assertIsNone(status["backend"]["model"])
+        self.assertIn("limits_note", status)
+
     def test_chat_routes_through_configured_provider(self):
         engine = AURAEngine(AURABaseModel("identity"))
         expected = {"choices": [{"message": {"content": "ok"}}]}
