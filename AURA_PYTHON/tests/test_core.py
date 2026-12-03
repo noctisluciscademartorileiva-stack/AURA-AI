@@ -51,6 +51,21 @@ class AndroidBridgeTests(unittest.TestCase):
             self.assertEqual(result["mode"], "ollama")
             self.assertEqual(os.environ["AURA_OLLAMA_MODEL"], "qwen-local")
 
+    def test_android_start_restores_saved_provider_without_overwriting_it(self):
+        from aura_ai.android_bridge import start
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True), \
+             patch("aura_ai.android_bridge.ThreadingHTTPServer"), \
+             patch("aura_ai.android_bridge.threading.Thread"):
+            set_config_dir(directory)
+            from aura_ai.settings import save_provider_config
+            save_provider_config("ollama", "http://10.0.2.2:11434", "qwen-mobile")
+            result = start(config_dir=directory)
+            self.assertEqual(result["status"], "ok")
+            self.assertEqual(os.environ["AURA_OLLAMA_URL"], "http://10.0.2.2:11434")
+            self.assertEqual(os.environ["AURA_OLLAMA_MODEL"], "qwen-mobile")
+            self.assertNotIn("AURA_OPENAI_BASE_URL", os.environ)
+
 
 class CoreTests(unittest.TestCase):
     def test_catalog_is_transparent_and_nonempty(self):
