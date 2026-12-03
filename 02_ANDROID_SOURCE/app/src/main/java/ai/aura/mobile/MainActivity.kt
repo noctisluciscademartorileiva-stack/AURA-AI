@@ -494,8 +494,11 @@ class MainActivity : Activity() {
         io.execute {
             try {
                 val valid = contentResolver.openInputStream(uri)?.use { stream ->
-                    val header = ByteArray(4); val n = stream.read(header)
-                    n == 4 && nativeValidateGguf(header)
+                    val header = ByteArray(24)
+                    try {
+                        java.io.DataInputStream(stream).readFully(header)
+                        nativeValidateGguf(header)
+                    } catch (_: java.io.EOFException) { false }
                 } ?: false
                 if (!valid) throw IllegalArgumentException("Archivo inválido: no se reconoce la cabecera GGUF")
                 val tempFile = java.io.File(filesDir, "aura-model-new.gguf")
