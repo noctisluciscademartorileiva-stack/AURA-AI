@@ -55,6 +55,11 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, {"data": list_models()})
         if self.path == "/v1/models/local":
             return self._json(200, list_local_gguf())
+        if self.path == "/v1/models/available":
+            return self._json(200, {"schema": "aura-model-discovery-v1",
+                                    "catalog": list_models(),
+                                    "local_gguf": list_local_gguf(),
+                                    "engine": AURA_ENGINE.status()})
         if self.path == "/v1/config":
             return self._json(200, {"limits": current_limits()})
         if self.path == "/v1/learning/status":
