@@ -163,3 +163,8 @@ Generación local de vídeos:
 - Usa una pipeline compatible de Diffusers y exporta MP4 con imageio-ffmpeg.
 
 Estas rutas requieren modelos locales compatibles y dependencias opcionales instaladas. El servidor devuelve la ruta local del archivo; no incluye pesos ni garantiza que cualquier modelo funcione con cualquier pipeline. Los resultados deben ser no explícitos. El tamaño/velocidad dependen de RAM/VRAM, GPU, duración y modelo. No se descargan pesos automáticamente salvo que el usuario cambie explícitamente `local_files_only` a false.
+
+
+## Persistencia de proveedor
+
+El núcleo guarda localmente el modo, la URL y el nombre del modelo activo en `provider.json` para restaurarlos al reiniciar. Las claves API no se guardan en ese archivo: configúralas mediante `AURA_OPENAI_API_KEY` o vuelve a introducirlas tras reiniciar. Las variables de entorno del proveedor tienen prioridad sobre la configuración guardada.
