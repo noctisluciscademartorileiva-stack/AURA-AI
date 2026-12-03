@@ -69,15 +69,17 @@ def list_local_gguf():
         if not root.is_dir():
             continue
         try:
-            for path in root.rglob("*.gguf"):
+            for path in root.rglob("*"):
                 if len(models) >= MAX_MODELS:
                     break
+                if not path.is_file() or path.suffix.lower() != ".gguf":
+                    continue
                 try:
                     details = inspect_gguf(path)
                     resolved = path.resolve()
                     models.append({"id": str(resolved), "name": path.stem,
                                    "path": str(resolved), **details})
-                except (OSError, ValueError) as exc:
+                except (OSError, ValueError, RuntimeError) as exc:
                     if len(errors) < 100:
                         errors.append({"path": str(path), "error": str(exc)})
         except OSError:
@@ -92,10 +94,14 @@ def _resolve_registered_model(model_path):
         requested = Path(model_path).expanduser().resolve(strict=True)
     except (OSError, RuntimeError) as exc:
         raise ValueError("GGUF model path does not exist or cannot be resolved.") from exc
-    for item in list_local_gguf()["data"]:
-        if Path(item["path"]) == requested:
-            return requested
-    raise ValueError("GGUF model is not in AURA_MODEL_DIRS or the default AURA models directory.")
+    for root in _model_roots():
+        try:
+            if requested.is_relative_to(root):
+                inspect_gguf(requested)
+                return requested
+        except (OSError, RuntimeError, ValueError):
+            continue
+    raise ValueError("GGUF model is not a valid file inside AURA_MODEL_DIRS or the default AURA models directory.")
 
 
 def _load_llama(model_path):
