@@ -15,6 +15,7 @@ La licencia MIT solo cubre los materiales que el proyecto tiene derecho a licenc
 El núcleo incluye `AURA Base` (`aura-base-0.1`), un perfil de modelo portable que mantiene la identidad y las instrucciones de AURA, y `AURA Python Engine`, una capa de inferencia intercambiable. El motor se conecta a Ollama o a cualquier servidor compatible con la API de chat de OpenAI; un servidor llama.cpp configurado con su API compatible también puede usarse como backend.
 
 - Estado del motor: `GET /v1/engine/status`.
+- Descubrimiento unificado para PC y Android: `GET /v1/models/available` devuelve catálogo, GGUF locales validados y estado del motor en un único contrato (`AURA_CORE/MODEL_DISCOVERY_API.md`). Los candidatos del catálogo no se consideran instalados y no se descargan modelos sin acción explícita.
 - El chat normal usa el motor AURA Base automáticamente.
 - La inferencia progresiva usa el mismo motor y backend.
 - El perfil AURA Base es código MIT; **no incluye pesos neuronales propios ni es un nuevo LLM entrenado**. Los pesos deben descargarse/configurarse por separado y conservar su licencia.
