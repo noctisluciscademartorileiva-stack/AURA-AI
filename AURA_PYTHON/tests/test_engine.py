@@ -48,6 +48,28 @@ class AURAEngineTests(unittest.TestCase):
         self.assertIsNone(status["backend"]["model"])
         self.assertIn("limits_note", status)
 
+    def test_ollama_chat_honors_explicit_model_override(self):
+        from aura_ai.providers import chat
+        response = {"message": {"content": "hello"}}
+        with patch.dict(os.environ, {
+            "AURA_OLLAMA_URL": "http://127.0.0.1:11434",
+            "AURA_OLLAMA_MODEL": "default-model"
+        }, clear=True), patch("aura_ai.providers._post_json", return_value=response) as request:
+            result = chat([{"role": "user", "content": "hi"}], model="alternate-model")
+        self.assertEqual(request.call_args.args[1]["model"], "alternate-model")
+        self.assertEqual(result["model"], "alternate-model")
+
+    def test_ollama_chat_uses_configured_model_for_auto(self):
+        from aura_ai.providers import chat
+        response = {"message": {"content": "hello"}}
+        with patch.dict(os.environ, {
+            "AURA_OLLAMA_URL": "http://127.0.0.1:11434",
+            "AURA_OLLAMA_MODEL": "default-model"
+        }, clear=True), patch("aura_ai.providers._post_json", return_value=response) as request:
+            result = chat([{"role": "user", "content": "hi"}], model="auto")
+        self.assertEqual(request.call_args.args[1]["model"], "default-model")
+        self.assertEqual(result["model"], "default-model")
+
     def test_chat_routes_through_configured_provider(self):
         engine = AURAEngine(AURABaseModel("identity"))
         expected = {"choices": [{"message": {"content": "ok"}}]}
