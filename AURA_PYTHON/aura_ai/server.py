@@ -48,6 +48,8 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             return self._json(200, {"app": "AURA AI Python Core", "status": "ok", "version": "0.2.0"})
+        if self.path == "/v1/engine/status":
+            return self._json(200, AURA_ENGINE.status())
         if self.path == "/v1/models":
             return self._json(200, {"data": list_models()})
         if self.path == "/v1/config":
