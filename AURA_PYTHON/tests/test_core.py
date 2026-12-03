@@ -198,3 +198,45 @@ class AdultModeTests(unittest.TestCase):
             require_adult_confirmation(False)
         self.assertTrue(require_adult_confirmation(True))
         self.assertIn("18", adult_mode_prompt())
+
+
+class GGUFModelManagerTests(unittest.TestCase):
+    def test_inspect_gguf_reads_valid_header(self):
+        import struct
+        from aura_ai.model_manager import inspect_gguf
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "tiny.gguf")
+            with open(path, "wb") as handle:
+                handle.write(b"GGUF" + struct.pack("<IQQ", 3, 12, 4))
+            info = inspect_gguf(path)
+            self.assertEqual(info["format"], "gguf")
+            self.assertEqual(info["version"], 3)
+            self.assertEqual(info["tensor_count"], 12)
+            self.assertEqual(info["metadata_count"], 4)
+
+    def test_inspect_gguf_rejects_bad_magic_and_short_files(self):
+        from aura_ai.model_manager import inspect_gguf
+        with tempfile.TemporaryDirectory() as directory:
+            bad_magic = os.path.join(directory, "bad.gguf")
+            short = os.path.join(directory, "short.gguf")
+            with open(bad_magic, "wb") as handle:
+                handle.write(b"NOPE" + b"\\x00" * 20)
+            with open(short, "wb") as handle:
+                handle.write(b"GGUF")
+            with self.assertRaises(ValueError):
+                inspect_gguf(bad_magic)
+            with self.assertRaises(ValueError):
+                inspect_gguf(short)
+
+    def test_local_model_listing_discovers_only_valid_gguf(self):
+        import struct
+        from aura_ai.model_manager import list_local_gguf
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"AURA_MODEL_DIRS": directory}):
+            with open(os.path.join(directory, "model.gguf"), "wb") as handle:
+                handle.write(b"GGUF" + struct.pack("<IQQ", 3, 1, 1))
+            with open(os.path.join(directory, "not-a-model.gguf"), "wb") as handle:
+                handle.write(b"bad")
+            result = list_local_gguf()
+            self.assertEqual(result["count"], 1)
+            self.assertEqual(result["data"][0]["name"], "model")
+            self.assertEqual(len(result["invalid_files"]), 1)
