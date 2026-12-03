@@ -7,6 +7,13 @@ on:
       - 'AURA_PYTHON/**'
       - 'scripts/android/**'
       - '.github/workflows/build-android.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - '02_ANDROID_SOURCE/**'
+      - 'AURA_PYTHON/**'
+      - 'scripts/android/**'
+      - '.github/workflows/build-android.yml'
   workflow_dispatch:
 permissions:
   contents: read
