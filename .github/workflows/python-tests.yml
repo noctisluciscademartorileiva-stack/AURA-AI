@@ -1,0 +1,31 @@
+name: AURA Python tests
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'AURA_PYTHON/**'
+      - '.github/workflows/python-tests.yml'
+  pull_request:
+    branches: [main]
+    paths:
+      - 'AURA_PYTHON/**'
+      - '.github/workflows/python-tests.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - name: Checkout AURA
+        uses: actions/checkout@v4
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Run standard-library test suite
+        working-directory: AURA_PYTHON
+        env:
+          PYTHONPATH: .
+        run: python -m unittest discover -s tests -v
