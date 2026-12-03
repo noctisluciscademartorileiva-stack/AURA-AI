@@ -146,9 +146,11 @@ class GGUFRuntimeSafetyTests(unittest.TestCase):
                 self.closed = True
         fake = ModuleType("llama_cpp")
         fake.Llama = FakeLlama
-        with tempfile.TemporaryDirectory() as directory, \\
-             patch.dict(os.environ, {"AURA_MODEL_DIRS": directory, "AURA_GGUF_CONTEXT": "bad", "AURA_GGUF_THREADS": "0"}), \\
-             patch.dict(sys.modules, {"llama_cpp": fake}):
+        with (
+            tempfile.TemporaryDirectory() as directory,
+            patch.dict(os.environ, {"AURA_MODEL_DIRS": directory, "AURA_GGUF_CONTEXT": "bad", "AURA_GGUF_THREADS": "0"}),
+            patch.dict(sys.modules, {"llama_cpp": fake}),
+        ):
             first_path = self._model(directory)
             first = model_manager._load_llama(first_path)
             self.assertIs(model_manager._load_llama(first_path), first)
