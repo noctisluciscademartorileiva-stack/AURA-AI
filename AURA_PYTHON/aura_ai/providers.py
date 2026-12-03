@@ -29,7 +29,7 @@ def stream_chat(messages, model="auto", temperature=0.7, max_tokens=None):
     openai_url = os.getenv("AURA_OPENAI_BASE_URL", "").rstrip("/")
     openai_model = os.getenv("AURA_OPENAI_MODEL", "")
     if ollama_url and ollama_model:
-        payload = {"model": ollama_model, "messages": messages, "stream": True,
+        payload = {"model": ollama_model if model == "auto" else model, "messages": messages, "stream": True,
                    "options": {"temperature": temperature, "num_predict": -1 if max_tokens is None else int(max_tokens)}}
         url = ollama_url + "/api/chat"
         headers = {"Content-Type": "application/json"}
@@ -71,11 +71,11 @@ def chat(messages, model="auto", temperature=0.7, max_tokens=None):
     openai_model = os.getenv("AURA_OPENAI_MODEL", "")
     if ollama_url and ollama_model:
         result = _post_json(ollama_url + "/api/chat", {
-            "model": ollama_model, "messages": messages, "stream": False,
+            "model": ollama_model if model == "auto" else model, "messages": messages, "stream": False,
             "options": {"temperature": temperature, "num_predict": -1 if max_tokens is None else int(max_tokens)}
         })
         text = result.get("message", {}).get("content", "")
-        return {"id": "aura-local", "object": "chat.completion", "model": ollama_model,
+        return {"id": "aura-local", "object": "chat.completion", "model": ollama_model if model == "auto" else model,
                 "choices": [{"index": 0, "message": {"role": "assistant", "content": text}, "finish_reason": "stop"}]}
     if openai_url and openai_model:
         payload = _payload(messages, openai_model if model == "auto" else model, temperature, max_tokens, False)
