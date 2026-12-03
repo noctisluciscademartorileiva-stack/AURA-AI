@@ -1,6 +1,7 @@
 #include <jni.h>
 #include "llama.h"
 #include <algorithm>
+#include <cstdint>
 #include <mutex>
 #include <string>
 #include <thread>
@@ -42,7 +43,9 @@ Java_ai_aura_mobile_MainActivity_nativeValidateGguf(JNIEnv* env, jobject, jbyteA
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_ai_aura_mobile_MainActivity_nativeLoadModel(JNIEnv* env, jobject, jstring path) {
+    if (path == nullptr) return env->NewStringUTF("Ruta GGUF vacía.");
     const char * model_path = env->GetStringUTFChars(path, nullptr);
+    if (model_path == nullptr) return env->NewStringUTF("No se pudo leer la ruta del modelo.");
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_backend_ready) { llama_backend_init(); g_backend_ready = true; }
     llama_model_params params = llama_model_default_params();
@@ -59,8 +62,10 @@ Java_ai_aura_mobile_MainActivity_nativeLoadModel(JNIEnv* env, jobject, jstring p
 
 extern "C" JNIEXPORT jstring JNICALL
 Java_ai_aura_mobile_MainActivity_nativeGenerate(JNIEnv* env, jobject, jstring prompt_value, jint requested_max_tokens) {
+    if (prompt_value == nullptr) return env->NewStringUTF("El mensaje está vacío.");
     const char * prompt_chars = env->GetStringUTFChars(prompt_value, nullptr);
-    const std::string prompt(prompt_chars ? prompt_chars : "");
+    if (prompt_chars == nullptr) return env->NewStringUTF("No se pudo leer el mensaje.");
+    const std::string prompt(prompt_chars);
     env->ReleaseStringUTFChars(prompt_value, prompt_chars);
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_model) return env->NewStringUTF("No hay un modelo GGUF cargado.");
