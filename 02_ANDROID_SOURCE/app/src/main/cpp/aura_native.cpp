@@ -28,12 +28,15 @@ Java_ai_aura_mobile_MainActivity_nativeLoadModel(JNIEnv* env, jobject, jstring p
     const char * model_path = env->GetStringUTFChars(path, nullptr);
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_backend_ready) { llama_backend_init(); g_backend_ready = true; }
-    if (g_model) { llama_model_free(g_model); g_model = nullptr; }
     llama_model_params params = llama_model_default_params();
     params.n_gpu_layers = 0;
-    g_model = llama_model_load_from_file(model_path, params);
+    // Load the candidate first. If it fails, keep the currently working model alive.
+    llama_model * candidate = llama_model_load_from_file(model_path, params);
     env->ReleaseStringUTFChars(path, model_path);
-    if (!g_model) return env->NewStringUTF("No se pudo cargar el modelo. Comprueba el espacio disponible y que el GGUF sea compatible.");
+    if (!candidate) return env->NewStringUTF("No se pudo cargar el modelo. El modelo anterior permanece activo; comprueba el espacio disponible y que el GGUF sea compatible.");
+    llama_model * previous = g_model;
+    g_model = candidate;
+    if (previous) llama_model_free(previous);
     return env->NewStringUTF("OK");
 }
 
