@@ -61,14 +61,74 @@ Java_ai_aura_mobile_MainActivity_nativeLoadModel(JNIEnv* env, jobject, jstring p
 }
 
 extern "C" JNIEXPORT jstring JNICALL
-Java_ai_aura_mobile_MainActivity_nativeGenerate(JNIEnv* env, jobject, jstring prompt_value, jint requested_max_tokens) {
-    if (prompt_value == nullptr) return env->NewStringUTF("El mensaje está vacío.");
-    const char * prompt_chars = env->GetStringUTFChars(prompt_value, nullptr);
-    if (prompt_chars == nullptr) return env->NewStringUTF("No se pudo leer el mensaje.");
-    const std::string prompt(prompt_chars);
-    env->ReleaseStringUTFChars(prompt_value, prompt_chars);
+Java_ai_aura_mobile_MainActivity_nativeGenerate(JNIEnv* env, jobject, jobjectArray role_values, jobjectArray content_values, jint requested_max_tokens) {
+    if (role_values == nullptr || content_values == nullptr)
+        return env->NewStringUTF("La conversación está vacía.");
+    const jsize message_count = env->GetArrayLength(role_values);
+    if (message_count <= 0 || message_count != env->GetArrayLength(content_values) || message_count > 41)
+        return env->NewStringUTF("La conversación no tiene un formato válido.");
+    std::vector<std::string> roles;
+    std::vector<std::string> contents;
+    std::vector<llama_chat_message> chat;
+    roles.reserve((size_t) message_count);
+    contents.reserve((size_t) message_count);
+    chat.reserve((size_t) message_count);
+    for (jsize i = 0; i < message_count; ++i) {
+        auto role_value = (jstring) env->GetObjectArrayElement(role_values, i);
+        auto content_value = (jstring) env->GetObjectArrayElement(content_values, i);
+        if (role_value == nullptr || content_value == nullptr) {
+            if (role_value) env->DeleteLocalRef(role_value);
+            if (content_value) env->DeleteLocalRef(content_value);
+            return env->NewStringUTF("La conversación contiene un mensaje vacío.");
+        }
+        const char * role_chars = env->GetStringUTFChars(role_value, nullptr);
+        const char * content_chars = env->GetStringUTFChars(content_value, nullptr);
+        if (role_chars == nullptr || content_chars == nullptr) {
+            if (role_chars) env->ReleaseStringUTFChars(role_value, role_chars);
+            if (content_chars) env->ReleaseStringUTFChars(content_value, content_chars);
+            env->DeleteLocalRef(role_value);
+            env->DeleteLocalRef(content_value);
+            return env->NewStringUTF("No se pudo leer la conversación.");
+        }
+        roles.emplace_back(role_chars);
+        contents.emplace_back(content_chars);
+        env->ReleaseStringUTFChars(role_value, role_chars);
+        env->ReleaseStringUTFChars(content_value, content_chars);
+        env->DeleteLocalRef(role_value);
+        env->DeleteLocalRef(content_value);
+        if (roles.back() != "system" && roles.back() != "user" && roles.back() != "assistant")
+            return env->NewStringUTF("La conversación contiene un rol no compatible.");
+    }
+    size_t total_chars = 0;
+    for (size_t i = 0; i < roles.size(); ++i) {
+        total_chars += roles[i].size() + contents[i].size() + 16;
+        chat.push_back({roles[i].c_str(), contents[i].c_str()});
+    }
+    if (total_chars > 2 * 1024 * 1024)
+        return env->NewStringUTF("La conversación supera el límite de tamaño local.");
     std::lock_guard<std::mutex> lock(g_mutex);
     if (!g_model) return env->NewStringUTF("No hay un modelo GGUF cargado.");
+    std::string prompt;
+    const char * template_text = llama_model_chat_template(g_model, nullptr);
+    if (template_text != nullptr) {
+        const size_t initial_size = std::min((size_t) INT32_MAX - 1, std::max((size_t) 256, total_chars * 2));
+        std::vector<char> formatted(initial_size);
+        int32_t formatted_size = llama_chat_apply_template(template_text, chat.data(), chat.size(), true,
+                                                           formatted.data(), (int32_t) formatted.size());
+        if (formatted_size > (int32_t) formatted.size() && formatted_size < INT32_MAX) {
+            formatted.resize((size_t) formatted_size + 1);
+            formatted_size = llama_chat_apply_template(template_text, chat.data(), chat.size(), true,
+                                                       formatted.data(), (int32_t) formatted.size());
+        }
+        if (formatted_size >= 0 && (size_t) formatted_size < formatted.size())
+            prompt.assign(formatted.data(), (size_t) formatted_size);
+    }
+    if (prompt.empty()) {
+        for (size_t i = 0; i < roles.size(); ++i) {
+            prompt += roles[i] + ": " + contents[i] + "\n";
+        }
+        prompt += "assistant:";
+    }
     const llama_vocab * vocab = llama_model_get_vocab(g_model);
     const int32_t needed = -llama_tokenize(vocab, prompt.c_str(), (int32_t) prompt.size(), nullptr, 0, true, true);
     const uint32_t trained_context = llama_model_n_ctx_train(g_model);
