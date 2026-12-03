@@ -161,12 +161,18 @@ def save_provider_config(mode, base_url, model):
             "api_key_persisted": False}
 
 
-def load_provider_config():
-    """Restore saved non-secret settings unless provider environment variables override them."""
+def load_provider_config(force=False):
+    """Restore saved non-secret settings unless provider environment variables override them.
+
+    force=True is intended for an app selecting its private config directory at startup.
+    """
     provider_keys = ("AURA_OLLAMA_URL", "AURA_OLLAMA_MODEL",
                      "AURA_OPENAI_BASE_URL", "AURA_OPENAI_MODEL")
-    if any(os.getenv(key) for key in provider_keys):
+    if not force and any(os.getenv(key) for key in provider_keys):
         return False
+    if force:
+        for key in provider_keys:
+            os.environ.pop(key, None)
     try:
         data = json.loads(_provider_config_path().read_text(encoding="utf-8"))
         mode = data.get("mode")
