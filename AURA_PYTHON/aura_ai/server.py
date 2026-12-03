@@ -3,6 +3,7 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .catalog import list_models
+from .model_manager import list_local_gguf
 from .providers import ProviderError
 from .engine import AURA_ENGINE
 from .search import search
@@ -52,6 +53,8 @@ class Handler(BaseHTTPRequestHandler):
             return self._json(200, AURA_ENGINE.status())
         if self.path == "/v1/models":
             return self._json(200, {"data": list_models()})
+        if self.path == "/v1/models/local":
+            return self._json(200, list_local_gguf())
         if self.path == "/v1/config":
             return self._json(200, {"limits": current_limits()})
         if self.path == "/v1/learning/status":
