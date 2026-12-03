@@ -178,3 +178,5 @@ Con Ollama y servidores OpenAI-compatible, el campo `model` de una solicitud de 
 ### Puente Android
 
 El puente Android usa la misma configuración persistente del núcleo. Puede seleccionar Ollama explícitamente o utilizar un endpoint OpenAI-compatible; guarda únicamente URL y nombre del modelo. Las claves API permanecen en memoria durante la sesión y deben volver a proporcionarse después de reiniciar.
+
+Al iniciar el puente con `start(config_dir=...)` sin pasar un endpoint, AURA restaura el proveedor guardado en ese directorio en lugar de reemplazarlo por una URL predeterminada. Para cambiar el proveedor durante el arranque, pasa `endpoint` explícitamente. Las claves API no se restauran desde disco y deben volver a introducirse.
