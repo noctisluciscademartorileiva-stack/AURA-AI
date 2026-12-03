@@ -173,3 +173,8 @@ El núcleo guarda localmente el modo, la URL y el nombre del modelo activo en `p
 ### Selección de modelo por solicitud
 
 Con Ollama y servidores OpenAI-compatible, el campo `model` de una solicitud de chat puede seleccionar un modelo distinto al predeterminado. El valor `auto` utiliza el modelo configurado. El runtime debe tener descargado y disponible el modelo solicitado.
+
+
+### Puente Android
+
+El puente Android usa la misma configuración persistente del núcleo. Puede seleccionar Ollama explícitamente o utilizar un endpoint OpenAI-compatible; guarda únicamente URL y nombre del modelo. Las claves API permanecen en memoria durante la sesión y deben volver a proporcionarse después de reiniciar.
