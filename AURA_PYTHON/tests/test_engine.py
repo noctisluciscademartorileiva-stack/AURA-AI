@@ -87,3 +87,22 @@ class AURAEngineTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class GGUFInferenceRoutingTests(unittest.TestCase):
+    def test_chat_routes_explicit_gguf_path_to_local_runtime(self):
+        from aura_ai import providers
+        expected = {"choices": [{"message": {"content": "local response"}}]}
+        with patch("aura_ai.model_manager.gguf_chat", return_value=expected) as runtime:
+            result = providers.chat([{"role": "user", "content": "hello"}],
+                                    model="/models/example.gguf", max_tokens=64)
+        self.assertEqual(result, expected)
+        runtime.assert_called_once()
+
+    def test_stream_routes_explicit_gguf_path_to_local_runtime(self):
+        from aura_ai import providers
+        with patch("aura_ai.model_manager.gguf_stream_chat", return_value=iter(["local", " stream"])) as runtime:
+            result = list(providers.stream_chat([{"role": "user", "content": "hello"}],
+                                                model="/models/example.gguf"))
+        self.assertEqual(result, ["local", " stream"])
+        runtime.assert_called_once()
