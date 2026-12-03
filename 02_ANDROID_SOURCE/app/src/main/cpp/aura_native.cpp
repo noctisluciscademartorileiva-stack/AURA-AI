@@ -17,10 +17,27 @@ Java_ai_aura_mobile_MainActivity_nativeRuntimeVersion(JNIEnv* env, jobject) {
 
 extern "C" JNIEXPORT jboolean JNICALL
 Java_ai_aura_mobile_MainActivity_nativeValidateGguf(JNIEnv* env, jobject, jbyteArray header) {
-    if (header == nullptr || env->GetArrayLength(header) < 4) return JNI_FALSE;
-    jbyte bytes[4];
-    env->GetByteArrayRegion(header, 0, 4, bytes);
-    return (bytes[0] == 'G' && bytes[1] == 'G' && bytes[2] == 'U' && bytes[3] == 'F') ? JNI_TRUE : JNI_FALSE;
+    if (header == nullptr || env->GetArrayLength(header) < 24) return JNI_FALSE;
+    jbyte bytes[24];
+    env->GetByteArrayRegion(header, 0, 24, bytes);
+    if (env->ExceptionCheck()) return JNI_FALSE;
+    if (bytes[0] != 'G' || bytes[1] != 'G' || bytes[2] != 'U' || bytes[3] != 'F') return JNI_FALSE;
+    auto read_u32 = [&bytes](int offset) -> uint32_t {
+        return (uint32_t)(uint8_t)bytes[offset]
+            | ((uint32_t)(uint8_t)bytes[offset + 1] << 8)
+            | ((uint32_t)(uint8_t)bytes[offset + 2] << 16)
+            | ((uint32_t)(uint8_t)bytes[offset + 3] << 24);
+    };
+    auto read_u64 = [&bytes](int offset) -> uint64_t {
+        uint64_t value = 0;
+        for (int i = 0; i < 8; ++i) value |= (uint64_t)(uint8_t)bytes[offset + i] << (8 * i);
+        return value;
+    };
+    const uint32_t version = read_u32(4);
+    const uint64_t tensors = read_u64(8);
+    const uint64_t metadata = read_u64(16);
+    return (version >= 2 && version <= 3 && tensors > 0 && tensors <= 10000000
+            && metadata > 0 && metadata <= 1000000) ? JNI_TRUE : JNI_FALSE;
 }
 
 extern "C" JNIEXPORT jstring JNICALL
