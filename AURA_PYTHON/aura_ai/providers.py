@@ -24,6 +24,10 @@ def _payload(messages, model, temperature, max_tokens, stream):
 
 def stream_chat(messages, model="auto", temperature=0.7, max_tokens=None):
     """Stream output; None delegates output length to the configured backend."""
+    if model != "auto" and str(model).lower().endswith(".gguf"):
+        from .model_manager import gguf_stream_chat
+        yield from gguf_stream_chat(messages, model, temperature, max_tokens)
+        return
     ollama_url = os.getenv("AURA_OLLAMA_URL", "").rstrip("/")
     ollama_model = os.getenv("AURA_OLLAMA_MODEL", "")
     openai_url = os.getenv("AURA_OPENAI_BASE_URL", "").rstrip("/")
@@ -65,6 +69,9 @@ def stream_chat(messages, model="auto", temperature=0.7, max_tokens=None):
         raise ProviderError(f"Streaming model request failed: {exc}") from exc
 
 def chat(messages, model="auto", temperature=0.7, max_tokens=None):
+    if model != "auto" and str(model).lower().endswith(".gguf"):
+        from .model_manager import gguf_chat
+        return gguf_chat(messages, model, temperature, max_tokens)
     ollama_url = os.getenv("AURA_OLLAMA_URL", "").rstrip("/")
     ollama_model = os.getenv("AURA_OLLAMA_MODEL", "")
     openai_url = os.getenv("AURA_OPENAI_BASE_URL", "").rstrip("/")
