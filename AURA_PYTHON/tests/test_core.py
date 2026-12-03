@@ -5,7 +5,29 @@ import tempfile
 from unittest.mock import patch
 from aura_ai.catalog import list_models
 from aura_ai.search import search
-from aura_ai.settings import apply_chat_command, current_limits, set_config_dir
+from aura_ai.settings import (apply_chat_command, current_limits, set_config_dir, save_provider_config, load_provider_config)
+
+class ProviderPersistenceTests(unittest.TestCase):
+    def test_provider_settings_persist_without_api_key(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            set_config_dir(directory)
+            saved = save_provider_config("openai", "http://127.0.0.1:8080/v1", "local-model")
+            self.assertFalse(saved["api_key_persisted"])
+            self.assertTrue(load_provider_config())
+            self.assertEqual(os.environ["AURA_OPENAI_BASE_URL"], "http://127.0.0.1:8080/v1")
+            self.assertEqual(os.environ["AURA_OPENAI_MODEL"], "local-model")
+            with open(os.path.join(directory, "provider.json"), encoding="utf-8") as handle:
+                stored = json.load(handle)
+            self.assertNotIn("api_key", stored)
+
+    def test_environment_provider_configuration_overrides_saved_settings(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            set_config_dir(directory)
+            save_provider_config("ollama", "http://localhost:11434", "saved-model")
+            os.environ["AURA_OPENAI_BASE_URL"] = "http://env-provider/v1"
+            self.assertFalse(load_provider_config())
+            self.assertNotIn("AURA_OLLAMA_URL", os.environ)
+
 
 class CoreTests(unittest.TestCase):
     def test_catalog_is_transparent_and_nonempty(self):
