@@ -609,7 +609,7 @@ class MainActivity : Activity() {
             try {
                 if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
                 Python.getInstance().getModule("aura_ai.android_bridge")
-                    .callAttr("start", endpoint.text.toString(), model.text.toString(), java.io.File(applicationContext.filesDir, "aura").absolutePath)
+                    .callAttr("start", "", model.text.toString(), java.io.File(applicationContext.filesDir, "aura").absolutePath)
                 runOnUiThread { status.text = "Núcleo Python AURA integrado y listo." }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Núcleo Python: ${e.message}" }
