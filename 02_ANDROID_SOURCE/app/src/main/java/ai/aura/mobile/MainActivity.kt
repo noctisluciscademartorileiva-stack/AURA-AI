@@ -24,7 +24,7 @@ import java.util.zip.ZipOutputStream
 class MainActivity : Activity() {
     private external fun nativeRuntimeVersion(): String
     private external fun nativeLoadModel(path: String): String
-    private external fun nativeGenerate(prompt: String, maxTokens: Int): String
+    private external fun nativeGenerate(roles: Array<String>, contents: Array<String>, maxTokens: Int): String
     private var nativeModelReady = false
     private var activeMode = "companion"
     private external fun nativeValidateGguf(header: ByteArray): Boolean
@@ -788,15 +788,21 @@ class MainActivity : Activity() {
                 val modeInstruction = if (requestedMode == "creator") "Eres AURA App Creator. Devuelve ÚNICAMENTE JSON válido, sin Markdown, con esta estructura exacta: {\"name\":\"nombre-corto\",\"description\":\"descripción\",\"files\":[{\"path\":\"README.md\",\"content\":\"contenido completo\"}],\"instructions\":\"cómo instalar y ejecutar\",\"tests\":\"pruebas sugeridas\"}. Genera archivos fuente completos, máximo 25 archivos y 500 KB por archivo, incluye README.md, configuración necesaria y scripts de ejecución/prueba, no incluyas binarios, ejecutables, secretos ni scripts de instalación automática. Usa rutas relativas seguras y nunca afirmes que compilaste o probaste. Requisitos del usuario: " + prompt else "Actúa como AURA Companion: conversa de forma útil, cálida y honesta."
                 val adultInstructionNative = if (adultModeCheck.isChecked) "\nModo adulto 18+: conversación madura sobre relaciones, sexualidad y salud sexual, sin detalles sexuales gráficos. No facilites explotación, coerción, abuso ni sexualización de menores." else ""
                 val systemText = "Eres AURA AI. Responde en español. " + modeInstruction + adultInstructionNative + "\nRecuerdos útiles:\n" + memoryContext
-                val localPrompt = buildString {
-                    append("System: ").append(systemText).append("\n")
+                if (nativeModelReady) {
+                    val nativeMessages = JSONArray().put(JSONObject().put("role", "system").put("content", systemText))
                     for (i in 0 until history.length()) {
                         val item = history.optJSONObject(i) ?: continue
-                        append(if (item.optString("role") == "user") "User: " else "Assistant: ").append(item.optString("content")).append("\n")
+                        val role = item.optString("role")
+                        val content = item.optString("content")
+                        if (role in listOf("user", "assistant") && content.isNotBlank()) {
+                            nativeMessages.put(JSONObject().put("role", role).put("content", content))
+                        }
                     }
-                    append("Assistant:")
-                }
-                if (nativeModelReady) nativeGenerate(localPrompt, maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: 0) else {
+                    val nativeRoles = Array(nativeMessages.length()) { i -> nativeMessages.getJSONObject(i).getString("role") }
+                    val nativeContents = Array(nativeMessages.length()) { i -> nativeMessages.getJSONObject(i).getString("content") }
+                    nativeGenerate(nativeRoles, nativeContents,
+                        maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: 0)
+                } else {
                 configurePythonCore()
                 val conn = (URL("http://127.0.0.1:8765/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000
