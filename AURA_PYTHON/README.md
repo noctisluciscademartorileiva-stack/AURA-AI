@@ -11,6 +11,11 @@ Núcleo Python modular de AURA AI. Es una primera implementación funcional y ex
 - Solo biblioteca estándar de Python; no requiere dependencias para arrancar.
 
 ## Ejecutar
+
+### Interfaz gráfica de escritorio (Windows / PC)
+
+Desde `AURA_PYTHON`, instala el núcleo y ejecuta `python -m aura_ai.desktop` (o `aura-ai-desktop`). La interfaz Tkinter inicia el núcleo local, consulta `GET /v1/models/available` y permite chatear con el proveedor configurado o con un GGUF local validado. Los modelos que solo aparecen como candidatos se muestran como información, no como modelos instalados. La interfaz usa la misma API y la misma identidad que Android.
+
 ```bash
 python -m aura_ai --host 127.0.0.1 --port 8765
 ```
