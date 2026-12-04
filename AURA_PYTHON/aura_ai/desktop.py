@@ -26,7 +26,8 @@ def available_model_choices(discovery):
     local = discovery.get("local_gguf", {})
     for item in local.get("data", []):
         path = item.get("path")
-        if path and item.get("valid") is True and path not in choices:
+        # list_local_gguf() includes only files that passed inspect_gguf().
+        if path and path not in choices:
             choices.append(path)
     return choices
 
