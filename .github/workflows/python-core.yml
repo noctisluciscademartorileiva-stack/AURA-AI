@@ -5,10 +5,20 @@ on:
     branches: [main]
     paths:
       - "AURA_PYTHON/**"
+      - "desktop-main.cjs"
+      - "03_WINDOWS_DESKTOP/**"
+      - "package.json"
+      - "tests/**"
+      - ".github/workflows/build-windows.yml"
       - ".github/workflows/python-core.yml"
   pull_request:
     paths:
       - "AURA_PYTHON/**"
+      - "desktop-main.cjs"
+      - "03_WINDOWS_DESKTOP/**"
+      - "package.json"
+      - "tests/**"
+      - ".github/workflows/build-windows.yml"
       - ".github/workflows/python-core.yml"
   workflow_dispatch:
 
@@ -33,3 +43,47 @@ jobs:
       - name: Verify CLI starts
         working-directory: AURA_PYTHON
         run: python -m aura_ai --help
+
+  build-windows:
+    runs-on: windows-latest
+    timeout-minutes: 40
+    steps:
+      - name: Checkout AURA
+        uses: actions/checkout@v4
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install desktop dependencies
+        run: npm install --no-audit --no-fund
+      - name: Check desktop JavaScript
+        run: npm run check:desktop
+      - name: Set up Python runtime
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Bundle Python runtime
+        shell: pwsh
+        run: |
+          $pythonHome = python -c "import sys; print(sys.prefix)"
+          New-Item -ItemType Directory -Force build/python | Out-Null
+          Copy-Item -Path "$pythonHome/*" -Destination build/python -Recurse -Force
+          if (!(Test-Path build/python/python.exe)) { throw "Python runtime missing." }
+      - name: Run Python core tests
+        working-directory: AURA_PYTHON
+        run: python -m unittest discover -s tests -v
+      - name: Build Windows installer and portable EXE
+        run: npm run build:win
+      - name: Verify Windows executables
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem dist-pc -Filter *.exe -File
+          if ($files.Count -lt 2) { throw "Expected installer and portable EXE; found $($files.Count)." }
+          $files | ForEach-Object { Get-FileHash $_.FullName -Algorithm SHA256 | Format-List }
+      - name: Upload Windows executables
+        uses: actions/upload-artifact@v4
+        with:
+          name: AURA-AI-Windows-PR
+          path: dist-pc/*.exe
+          if-no-files-found: error
+          retention-days: 14
