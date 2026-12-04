@@ -160,6 +160,7 @@ class MainActivity : Activity() {
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("Conectar") { autoConnect() }, weightWrap())
         actions.addView(button("Elegir GGUF") { pickGguf() }, weightWrap())
+        actions.addView(button("Modelos") { showModelInventory() }, weightWrap())
         actions.addView(button("Borrar chat") { clearConversation() }, weightWrap())
         actions.addView(button("Importar") { importConversation() }, weightWrap())
         actions.addView(button("Exportar") { exportConversation() }, weightWrap())
@@ -605,6 +606,55 @@ class MainActivity : Activity() {
             if (results.isEmpty()) "No encontré resultados visibles. Puedes abrir la búsqueda completa: https://duckduckgo.com/?q=" + Uri.encode(query)
             else "Resultados para: $query\\n\\n" + results.joinToString("\\n\\n")
         } finally { connection.disconnect() }
+    }
+
+
+    private fun showModelInventory() {
+        status.text = "Consultando el catálogo compartido de AURA…"
+        io.execute {
+            try {
+                val conn = (URL("http://127.0.0.1:8765/v1/models/available").openConnection() as HttpURLConnection)
+                conn.connectTimeout = 3000
+                conn.readTimeout = 5000
+                val code = conn.responseCode
+                val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    .bufferedReader().use { it.readText() }
+                if (code !in 200..299) throw IllegalStateException("HTTP $code: $raw")
+                val root = JSONObject(raw)
+                val lines = StringBuilder()
+                lines.append("GGUF local en el núcleo Python:\n")
+                val local = root.optJSONObject("local_gguf") ?: JSONObject()
+                val localData = local.optJSONArray("data") ?: JSONArray()
+                if (localData.length() == 0) lines.append("No se encontraron GGUF en las carpetas del núcleo.\n")
+                for (i in 0 until localData.length()) {
+                    val item = localData.optJSONObject(i) ?: continue
+                    lines.append("• ").append(item.optString("name"))
+                        .append(" · ").append(item.optLong("size_bytes") / (1024 * 1024)).append(" MB\n")
+                        .append(item.optString("path")).append("\n")
+                }
+                lines.append("Runtime Python llama.cpp: ")
+                    .append(if (local.optBoolean("inference_available")) "disponible" else "no instalado").append("\n\n")
+                lines.append("GGUF nativo Android: ").append(ggufName).append("\n\n")
+                lines.append("Candidatos del catálogo (no descargados):\n")
+                val catalog = root.optJSONArray("catalog") ?: JSONArray()
+                for (i in 0 until catalog.length()) {
+                    val item = catalog.optJSONObject(i) ?: continue
+                    lines.append("• ").append(item.optString("name"))
+                        .append(" · ").append(item.optString("license"))
+                        .append(" · ").append(item.optString("status")).append("\n")
+                }
+                runOnUiThread {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Modelos de AURA")
+                        .setMessage(lines.toString().take(12000))
+                        .setPositiveButton("Cerrar", null)
+                        .show()
+                    status.text = "Catálogo de modelos actualizado."
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "No se pudo consultar el catálogo: ${e.message}" }
+            }
+        }
     }
 
     private fun startPythonCore() {
