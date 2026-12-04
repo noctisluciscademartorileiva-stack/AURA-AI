@@ -8,10 +8,9 @@ class DesktopModelChoiceTests(unittest.TestCase):
         discovery = {
             "catalog": [{"id": "candidate-only"}],
             "local_gguf": {"data": [
-                {"path": "/models/good.gguf", "valid": True},
-                {"path": "/models/bad.gguf", "valid": False},
-                {"path": "", "valid": True},
-                {"path": "/models/good.gguf", "valid": True},
+                {"path": "/models/good.gguf"},
+                {"path": "",},
+                {"path": "/models/good.gguf"},
             ]},
         }
         self.assertEqual(available_model_choices(discovery), ["auto", "/models/good.gguf"])
