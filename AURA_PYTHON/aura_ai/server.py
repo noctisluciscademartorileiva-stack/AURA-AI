@@ -3,10 +3,11 @@ import json
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from .catalog import list_models
+from .model_manager import list_local_gguf
 from .providers import ProviderError
 from .engine import AURA_ENGINE
 from .search import search
-from .settings import apply_chat_command, current_limits, save_limits
+from .settings import apply_chat_command, current_limits, save_limits, save_provider_config
 from .agent import run_agent, workspace_path
 from .AURA_LEARN import AURA_LEARN
 from .AURA_DATASET import DATASETS
@@ -48,8 +49,17 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path == "/health":
             return self._json(200, {"app": "AURA AI Python Core", "status": "ok", "version": "0.2.0"})
+        if self.path == "/v1/engine/status":
+            return self._json(200, AURA_ENGINE.status())
         if self.path == "/v1/models":
             return self._json(200, {"data": list_models()})
+        if self.path == "/v1/models/local":
+            return self._json(200, list_local_gguf())
+        if self.path == "/v1/models/available":
+            return self._json(200, {"schema": "aura-model-discovery-v1",
+                                    "catalog": list_models(),
+                                    "local_gguf": list_local_gguf(),
+                                    "engine": AURA_ENGINE.status()})
         if self.path == "/v1/config":
             return self._json(200, {"limits": current_limits()})
         if self.path == "/v1/learning/status":
@@ -97,25 +107,28 @@ class Handler(BaseHTTPRequestHandler):
                 model = str(data.get("model", "")).strip()
                 if not model or len(model) > 256:
                     return self._json(400, {"error": "A valid model name is required."})
+                if mode == "ollama":
+                    base = str(data.get("base_url", "http://127.0.0.1:11434")).rstrip("/")
+                elif mode == "openai":
+                    base = str(data.get("base_url", "")).rstrip("/")
+                else:
+                    return self._json(400, {"error": "Unsupported provider mode."})
+                if not base.startswith(("http://", "https://")):
+                    return self._json(400, {"error": "Invalid provider URL."})
+                # Validate before replacing the active provider, so a bad request
+                # cannot erase a working configuration.
+                save_provider_config(mode, base, model)
                 for key in ("AURA_OLLAMA_URL", "AURA_OLLAMA_MODEL", "AURA_OPENAI_BASE_URL", "AURA_OPENAI_MODEL", "AURA_OPENAI_API_KEY"):
                     os.environ.pop(key, None)
                 if mode == "ollama":
-                    base = str(data.get("base_url", "http://127.0.0.1:11434")).rstrip("/")
-                    if not base.startswith(("http://", "https://")):
-                        return self._json(400, {"error": "Invalid Ollama URL."})
                     os.environ["AURA_OLLAMA_URL"] = base
                     os.environ["AURA_OLLAMA_MODEL"] = model
-                elif mode == "openai":
-                    base = str(data.get("base_url", "")).rstrip("/")
-                    if not base.startswith(("http://", "https://")):
-                        return self._json(400, {"error": "Invalid OpenAI-compatible URL."})
+                else:
                     os.environ["AURA_OPENAI_BASE_URL"] = base
                     os.environ["AURA_OPENAI_MODEL"] = model
                     key = str(data.get("api_key", ""))
                     if key:
                         os.environ["AURA_OPENAI_API_KEY"] = key
-                else:
-                    return self._json(400, {"error": "Unsupported provider mode."})
                 limits = data.get("limits", {})
                 if isinstance(limits, dict):
                     save_limits(limits)

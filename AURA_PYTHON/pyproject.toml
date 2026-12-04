@@ -13,6 +13,7 @@ authors = [{ name = "AURA AI Project" }]
 dependencies = []
 
 [project.optional-dependencies]
+gguf = ["llama-cpp-python>=0.2.90"]
 training = ["torch>=2.2", "transformers>=4.40", "datasets>=2.18", "peft>=0.10", "accelerate>=0.29", "scikit-learn>=1.4", "sentence-transformers>=2.6"]
 image = ["Pillow>=10", "transformers>=4.40", "diffusers>=0.27", "accelerate>=0.29", "torch>=2.2"]
 audio = ["soundfile>=0.12", "librosa>=0.10", "pyttsx3>=2.90", "transformers>=4.40", "torch>=2.2"]

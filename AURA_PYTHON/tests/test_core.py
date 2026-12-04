@@ -5,7 +5,68 @@ import tempfile
 from unittest.mock import patch
 from aura_ai.catalog import list_models
 from aura_ai.search import search
-from aura_ai.settings import apply_chat_command, current_limits, set_config_dir
+from aura_ai.settings import (apply_chat_command, current_limits, set_config_dir, save_provider_config, load_provider_config)
+
+class ProviderPersistenceTests(unittest.TestCase):
+    def test_provider_settings_persist_without_api_key(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            set_config_dir(directory)
+            saved = save_provider_config("openai", "http://127.0.0.1:8080/v1", "local-model")
+            self.assertFalse(saved["api_key_persisted"])
+            self.assertTrue(load_provider_config())
+            self.assertEqual(os.environ["AURA_OPENAI_BASE_URL"], "http://127.0.0.1:8080/v1")
+            self.assertEqual(os.environ["AURA_OPENAI_MODEL"], "local-model")
+            with open(os.path.join(directory, "provider.json"), encoding="utf-8") as handle:
+                stored = json.load(handle)
+            self.assertNotIn("api_key", stored)
+
+    def test_environment_provider_configuration_overrides_saved_settings(self):
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            set_config_dir(directory)
+            save_provider_config("ollama", "http://localhost:11434", "saved-model")
+            os.environ["AURA_OPENAI_BASE_URL"] = "http://env-provider/v1"
+            self.assertFalse(load_provider_config())
+            self.assertNotIn("AURA_OLLAMA_URL", os.environ)
+
+
+class AndroidBridgeTests(unittest.TestCase):
+    def test_android_bridge_persists_endpoint_without_api_key(self):
+        from aura_ai.android_bridge import configure
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            set_config_dir(directory)
+            result = configure("http://127.0.0.1:8080", "mobile-model", "temporary-secret")
+            self.assertEqual(result["mode"], "openai")
+            self.assertFalse(result["api_key_persisted"])
+            self.assertEqual(os.environ["AURA_OPENAI_BASE_URL"], "http://127.0.0.1:8080/v1")
+            with open(os.path.join(directory, "provider.json"), encoding="utf-8") as handle:
+                stored = json.load(handle)
+            self.assertNotIn("temporary-secret", json.dumps(stored))
+            self.assertNotIn("api_key", stored)
+
+    def test_android_bridge_supports_explicit_ollama_mode(self):
+        from aura_ai.android_bridge import configure
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True):
+            set_config_dir(directory)
+            result = configure("http://10.0.2.2:11434", "qwen-local", mode="ollama")
+            self.assertEqual(result["mode"], "ollama")
+            self.assertEqual(os.environ["AURA_OLLAMA_MODEL"], "qwen-local")
+
+    def test_android_start_restores_saved_provider_without_overwriting_it(self):
+        from aura_ai.android_bridge import start
+        from unittest.mock import patch
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {}, clear=True), \
+             patch("aura_ai.android_bridge.ThreadingHTTPServer"), \
+             patch("aura_ai.android_bridge.threading.Thread"), \
+             patch("aura_ai.android_bridge._server", None):
+            set_config_dir(directory)
+            from aura_ai.settings import save_provider_config
+            save_provider_config("ollama", "http://10.0.2.2:11434", "qwen-mobile")
+            result = start(config_dir=directory)
+            self.assertEqual(result["status"], "ok")
+            self.assertEqual(os.environ["AURA_OLLAMA_URL"], "http://10.0.2.2:11434")
+            self.assertEqual(os.environ["AURA_OLLAMA_MODEL"], "qwen-mobile")
+            self.assertNotIn("AURA_OPENAI_BASE_URL", os.environ)
+
 
 class CoreTests(unittest.TestCase):
     def test_catalog_is_transparent_and_nonempty(self):
@@ -137,3 +198,45 @@ class AdultModeTests(unittest.TestCase):
             require_adult_confirmation(False)
         self.assertTrue(require_adult_confirmation(True))
         self.assertIn("18", adult_mode_prompt())
+
+
+class GGUFModelManagerTests(unittest.TestCase):
+    def test_inspect_gguf_reads_valid_header(self):
+        import struct
+        from aura_ai.model_manager import inspect_gguf
+        with tempfile.TemporaryDirectory() as directory:
+            path = os.path.join(directory, "tiny.gguf")
+            with open(path, "wb") as handle:
+                handle.write(b"GGUF" + struct.pack("<IQQ", 3, 12, 4))
+            info = inspect_gguf(path)
+            self.assertEqual(info["format"], "gguf")
+            self.assertEqual(info["version"], 3)
+            self.assertEqual(info["tensor_count"], 12)
+            self.assertEqual(info["metadata_count"], 4)
+
+    def test_inspect_gguf_rejects_bad_magic_and_short_files(self):
+        from aura_ai.model_manager import inspect_gguf
+        with tempfile.TemporaryDirectory() as directory:
+            bad_magic = os.path.join(directory, "bad.gguf")
+            short = os.path.join(directory, "short.gguf")
+            with open(bad_magic, "wb") as handle:
+                handle.write(b"NOPE" + b"\\x00" * 20)
+            with open(short, "wb") as handle:
+                handle.write(b"GGUF")
+            with self.assertRaises(ValueError):
+                inspect_gguf(bad_magic)
+            with self.assertRaises(ValueError):
+                inspect_gguf(short)
+
+    def test_local_model_listing_discovers_only_valid_gguf(self):
+        import struct
+        from aura_ai.model_manager import list_local_gguf
+        with tempfile.TemporaryDirectory() as directory, patch.dict(os.environ, {"AURA_MODEL_DIRS": directory}):
+            with open(os.path.join(directory, "model.gguf"), "wb") as handle:
+                handle.write(b"GGUF" + struct.pack("<IQQ", 3, 1, 1))
+            with open(os.path.join(directory, "not-a-model.gguf"), "wb") as handle:
+                handle.write(b"bad")
+            result = list_local_gguf()
+            self.assertEqual(result["count"], 1)
+            self.assertEqual(result["data"][0]["name"], "model")
+            self.assertEqual(len(result["invalid_files"]), 1)

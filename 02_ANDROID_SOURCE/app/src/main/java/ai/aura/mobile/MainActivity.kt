@@ -24,7 +24,7 @@ import java.util.zip.ZipOutputStream
 class MainActivity : Activity() {
     private external fun nativeRuntimeVersion(): String
     private external fun nativeLoadModel(path: String): String
-    private external fun nativeGenerate(prompt: String, maxTokens: Int): String
+    private external fun nativeGenerate(roles: Array<String>, contents: Array<String>, maxTokens: Int): String
     private var nativeModelReady = false
     private var activeMode = "companion"
     private external fun nativeValidateGguf(header: ByteArray): Boolean
@@ -160,6 +160,7 @@ class MainActivity : Activity() {
         val actions = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         actions.addView(button("Conectar") { autoConnect() }, weightWrap())
         actions.addView(button("Elegir GGUF") { pickGguf() }, weightWrap())
+        actions.addView(button("Modelos") { showModelInventory() }, weightWrap())
         actions.addView(button("Borrar chat") { clearConversation() }, weightWrap())
         actions.addView(button("Importar") { importConversation() }, weightWrap())
         actions.addView(button("Exportar") { exportConversation() }, weightWrap())
@@ -494,8 +495,11 @@ class MainActivity : Activity() {
         io.execute {
             try {
                 val valid = contentResolver.openInputStream(uri)?.use { stream ->
-                    val header = ByteArray(4); val n = stream.read(header)
-                    n == 4 && nativeValidateGguf(header)
+                    val header = ByteArray(24)
+                    try {
+                        java.io.DataInputStream(stream).readFully(header)
+                        nativeValidateGguf(header)
+                    } catch (_: java.io.EOFException) { false }
                 } ?: false
                 if (!valid) throw IllegalArgumentException("Archivo inválido: no se reconoce la cabecera GGUF")
                 val tempFile = java.io.File(filesDir, "aura-model-new.gguf")
@@ -604,12 +608,61 @@ class MainActivity : Activity() {
         } finally { connection.disconnect() }
     }
 
+
+    private fun showModelInventory() {
+        status.text = "Consultando el catálogo compartido de AURA…"
+        io.execute {
+            try {
+                val conn = (URL("http://127.0.0.1:8765/v1/models/available").openConnection() as HttpURLConnection)
+                conn.connectTimeout = 3000
+                conn.readTimeout = 5000
+                val code = conn.responseCode
+                val raw = (if (code in 200..299) conn.inputStream else conn.errorStream)
+                    .bufferedReader().use { it.readText() }
+                if (code !in 200..299) throw IllegalStateException("HTTP $code: $raw")
+                val root = JSONObject(raw)
+                val lines = StringBuilder()
+                lines.append("GGUF local en el núcleo Python:\n")
+                val local = root.optJSONObject("local_gguf") ?: JSONObject()
+                val localData = local.optJSONArray("data") ?: JSONArray()
+                if (localData.length() == 0) lines.append("No se encontraron GGUF en las carpetas del núcleo.\n")
+                for (i in 0 until localData.length()) {
+                    val item = localData.optJSONObject(i) ?: continue
+                    lines.append("• ").append(item.optString("name"))
+                        .append(" · ").append(item.optLong("size_bytes") / (1024 * 1024)).append(" MB\n")
+                        .append(item.optString("path")).append("\n")
+                }
+                lines.append("Runtime Python llama.cpp: ")
+                    .append(if (local.optBoolean("inference_available")) "disponible" else "no instalado").append("\n\n")
+                lines.append("GGUF nativo Android: ").append(ggufName).append("\n\n")
+                lines.append("Candidatos del catálogo (no descargados):\n")
+                val catalog = root.optJSONArray("catalog") ?: JSONArray()
+                for (i in 0 until catalog.length()) {
+                    val item = catalog.optJSONObject(i) ?: continue
+                    lines.append("• ").append(item.optString("name"))
+                        .append(" · ").append(item.optString("license"))
+                        .append(" · ").append(item.optString("status")).append("\n")
+                }
+                runOnUiThread {
+                    android.app.AlertDialog.Builder(this)
+                        .setTitle("Modelos de AURA")
+                        .setMessage(lines.toString().take(12000))
+                        .setPositiveButton("Cerrar", null)
+                        .show()
+                    status.text = "Catálogo de modelos actualizado."
+                }
+            } catch (e: Exception) {
+                runOnUiThread { status.text = "No se pudo consultar el catálogo: ${e.message}" }
+            }
+        }
+    }
+
     private fun startPythonCore() {
         io.execute {
             try {
                 if (!Python.isStarted()) Python.start(AndroidPlatform(applicationContext))
                 Python.getInstance().getModule("aura_ai.android_bridge")
-                    .callAttr("start", endpoint.text.toString(), model.text.toString(), java.io.File(applicationContext.filesDir, "aura").absolutePath)
+                    .callAttr("start", "", model.text.toString(), java.io.File(applicationContext.filesDir, "aura").absolutePath)
                 runOnUiThread { status.text = "Núcleo Python AURA integrado y listo." }
             } catch (e: Exception) {
                 runOnUiThread { status.text = "Núcleo Python: ${e.message}" }
@@ -785,15 +838,21 @@ class MainActivity : Activity() {
                 val modeInstruction = if (requestedMode == "creator") "Eres AURA App Creator. Devuelve ÚNICAMENTE JSON válido, sin Markdown, con esta estructura exacta: {\"name\":\"nombre-corto\",\"description\":\"descripción\",\"files\":[{\"path\":\"README.md\",\"content\":\"contenido completo\"}],\"instructions\":\"cómo instalar y ejecutar\",\"tests\":\"pruebas sugeridas\"}. Genera archivos fuente completos, máximo 25 archivos y 500 KB por archivo, incluye README.md, configuración necesaria y scripts de ejecución/prueba, no incluyas binarios, ejecutables, secretos ni scripts de instalación automática. Usa rutas relativas seguras y nunca afirmes que compilaste o probaste. Requisitos del usuario: " + prompt else "Actúa como AURA Companion: conversa de forma útil, cálida y honesta."
                 val adultInstructionNative = if (adultModeCheck.isChecked) "\nModo adulto 18+: conversación madura sobre relaciones, sexualidad y salud sexual, sin detalles sexuales gráficos. No facilites explotación, coerción, abuso ni sexualización de menores." else ""
                 val systemText = "Eres AURA AI. Responde en español. " + modeInstruction + adultInstructionNative + "\nRecuerdos útiles:\n" + memoryContext
-                val localPrompt = buildString {
-                    append("System: ").append(systemText).append("\n")
+                if (nativeModelReady) {
+                    val nativeMessages = JSONArray().put(JSONObject().put("role", "system").put("content", systemText))
                     for (i in 0 until history.length()) {
                         val item = history.optJSONObject(i) ?: continue
-                        append(if (item.optString("role") == "user") "User: " else "Assistant: ").append(item.optString("content")).append("\n")
+                        val role = item.optString("role")
+                        val content = item.optString("content")
+                        if (role in listOf("user", "assistant") && content.isNotBlank()) {
+                            nativeMessages.put(JSONObject().put("role", role).put("content", content))
+                        }
                     }
-                    append("Assistant:")
-                }
-                if (nativeModelReady) nativeGenerate(localPrompt, maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: 0) else {
+                    val nativeRoles = Array(nativeMessages.length()) { i -> nativeMessages.getJSONObject(i).getString("role") }
+                    val nativeContents = Array(nativeMessages.length()) { i -> nativeMessages.getJSONObject(i).getString("content") }
+                    nativeGenerate(nativeRoles, nativeContents,
+                        maxOutputTokensField.text.toString().toIntOrNull()?.coerceAtLeast(0) ?: 0)
+                } else {
                 configurePythonCore()
                 val conn = (URL("http://127.0.0.1:8765/v1/chat/completions").openConnection() as HttpURLConnection)
                 conn.requestMethod = "POST"; conn.connectTimeout = 8000; conn.readTimeout = 120000

@@ -34,3 +34,11 @@ android {
     kotlinOptions { jvmTarget = "17" }
     packaging { jniLibs { useLegacyPackaging = true } }
 }
+
+
+chaquopy {
+    defaultConfig {
+        // Keep this aligned with setup-python in build-android.yml.
+        version = "3.13"
+    }
+}

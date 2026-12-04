@@ -11,6 +11,11 @@ Núcleo Python modular de AURA AI. Es una primera implementación funcional y ex
 - Solo biblioteca estándar de Python; no requiere dependencias para arrancar.
 
 ## Ejecutar
+
+### Interfaz gráfica de escritorio (Windows / PC)
+
+Desde `AURA_PYTHON`, instala el núcleo y ejecuta `python -m aura_ai.desktop` (o `aura-ai-desktop`). La interfaz Tkinter inicia el núcleo local, consulta `GET /v1/models/available` y permite chatear con el proveedor configurado o con un GGUF local validado. Los modelos que solo aparecen como candidatos se muestran como información, no como modelos instalados. La interfaz usa la misma API y la misma identidad que Android.
+
 ```bash
 python -m aura_ai --host 127.0.0.1 --port 8765
 ```
@@ -163,3 +168,57 @@ Generación local de vídeos:
 - Usa una pipeline compatible de Diffusers y exporta MP4 con imageio-ffmpeg.
 
 Estas rutas requieren modelos locales compatibles y dependencias opcionales instaladas. El servidor devuelve la ruta local del archivo; no incluye pesos ni garantiza que cualquier modelo funcione con cualquier pipeline. Los resultados deben ser no explícitos. El tamaño/velocidad dependen de RAM/VRAM, GPU, duración y modelo. No se descargan pesos automáticamente salvo que el usuario cambie explícitamente `local_files_only` a false.
+
+
+## Persistencia de proveedor
+
+El núcleo guarda localmente el modo, la URL y el nombre del modelo activo en `provider.json` para restaurarlos al reiniciar. Las claves API no se guardan en ese archivo: configúralas mediante `AURA_OPENAI_API_KEY` o vuelve a introducirlas tras reiniciar. Las variables de entorno del proveedor tienen prioridad sobre la configuración guardada.
+
+
+### Selección de modelo por solicitud
+
+Con Ollama y servidores OpenAI-compatible, el campo `model` de una solicitud de chat puede seleccionar un modelo distinto al predeterminado. El valor `auto` utiliza el modelo configurado. El runtime debe tener descargado y disponible el modelo solicitado.
+
+
+### Puente Android
+
+El puente Android usa la misma configuración persistente del núcleo. Puede seleccionar Ollama explícitamente o utilizar un endpoint OpenAI-compatible; guarda únicamente URL y nombre del modelo. Las claves API permanecen en memoria durante la sesión y deben volver a proporcionarse después de reiniciar.
+
+Al iniciar el puente con `start(config_dir=...)` sin pasar un endpoint, AURA restaura el proveedor guardado en ese directorio en lugar de reemplazarlo por una URL predeterminada. Para cambiar el proveedor durante el arranque, pasa `endpoint` explícitamente. Las claves API no se restauran desde disco y deben volver a introducirse.
+
+## Local GGUF model discovery
+
+AURA exposes `GET /v1/models/local` to scan local GGUF files. Set
+`AURA_MODEL_DIRS` to one or more model directories separated by the platform
+path separator, or place models in `~/.aura-ai/models`. The endpoint validates
+the GGUF magic bytes and basic version/header counts, then reports file paths,
+sizes, and whether `llama-cpp-python` is importable.
+
+This is discovery and header validation only: it does not load model weights or
+prove that a model fits available RAM/VRAM. Actual inference still requires a
+compatible llama.cpp runtime, a supported build for the target platform, and
+hardware with enough memory. Model weights and their licenses must be checked
+at the exact upstream revision.
+
+
+### Local GGUF inference (optional runtime)
+
+Install the optional CPU/runtime package from the `AURA_PYTHON` directory with
+`python -m pip install -e ".[gguf]"`. On some systems, building
+`llama-cpp-python` requires a compiler and platform-specific CMake settings;
+GPU acceleration is not assumed.
+
+Place a validated `.gguf` file under `~/.aura-ai/models` or configure
+`AURA_MODEL_DIRS` with one or more model directories. Query
+`GET /v1/models/local`, then send the returned model `path` as the
+`model` value in `POST /v1/chat/completions`. AURA routes that explicit
+GGUF selection to the local llama.cpp runtime for both normal and streaming
+chat. Other requests using `model: "auto"` continue to use the configured
+Ollama or OpenAI-compatible provider.
+
+The GGUF file must be a complete compatible model with a supported chat
+template. Header validation is not a guarantee that the model loads: memory,
+context size, architecture support, tokenizer/template and the installed
+llama.cpp build determine whether inference succeeds. AURA caches only the
+most recently loaded GGUF model in process memory. Set
+`AURA_GGUF_CONTEXT` and `AURA_GGUF_THREADS` to tune the local runtime.
