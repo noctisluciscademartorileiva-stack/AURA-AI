@@ -76,8 +76,8 @@ def main():
         chat.see("end")
         chat.configure(state="disabled")
 
-    def on_ui(callback, *args):
-        root.after(0, lambda: callback(*args))
+    def on_ui(callback, *args, **kwargs):
+        root.after(0, lambda: callback(*args, **kwargs))
 
     def load_models():
         status.set("Actualizando catálogo…")
